@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import AccountPage, { OtherWay } from "../components/AccountPage";
 import ClaimNotice from "../components/ClaimNotice";
@@ -7,7 +8,7 @@ import { toast } from "sonner";
 import { api, ApiError, type Claimed, type User } from "../lib/api";
 import { safeNext, withoutProblem } from "../lib/paths";
 import { queryClient, useLogout, useUser } from "../lib/queries";
-import { announceClaim, useClaim, useTakeClaim } from "../lib/useClaim";
+import { refreshAll, takeClaim, useAfterClaim, useClaim } from "../lib/useClaim";
 import { useSubmit } from "../lib/useSubmit";
 
 // Someone who is already logged in scanned the code on the box.
@@ -15,9 +16,14 @@ function LinkToAccount({ user, token }: { user: User; token: string }) {
   const claim = useClaim(token);
   const byPhone = claim.data?.hasCard === false;
   const logout = useLogout({ stay: true });
-  const link = useTakeClaim((error) => {
-    if (error instanceof ApiError && error.status === 410) void claim.refetch();
-    else toast.error(error.message);
+  const afterClaim = useAfterClaim();
+  const link = useMutation({
+    mutationFn: () => takeClaim(token),
+    onSuccess: afterClaim,
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 410) void claim.refetch();
+      else toast.error(error.message);
+    },
   });
   return (
     <AccountPage title={claim.error ? "This code doesn't work" : `Hi ${user.firstName}!`} mood={claim.error ? "sorry" : "curious"}>
@@ -26,9 +32,9 @@ function LinkToAccount({ user, token }: { user: User; token: string }) {
       {claim.data && (
         <>
           <p className="mb-6 text-center text-lg wrap-anywhere">
-            You're logged in as {user.email}.{user.cardId && !byPhone && " This card replaces the one you have now."}
+            You're logged in as {user.email}.
           </p>
-          <form onSubmit={(event) => { event.preventDefault(); link.mutate(token); }}>
+          <form onSubmit={(event) => { event.preventDefault(); link.mutate(); }}>
             <button type="submit" disabled={link.isPending} className="btn w-full">{byPhone ? "Check in" : "Link card"}</button>
           </form>
           <p className="mt-4 text-center">
@@ -49,15 +55,16 @@ export default function Register() {
   const navigate = useNavigate();
   const { data: user } = useUser();
   const claim = useClaim(token);
+  const afterClaim = useAfterClaim();
   const { errors, message, pending, onSubmit } = useSubmit(async ({ confirmPassword, ...values }) => {
     if (values.password !== confirmPassword) {
       throw new ApiError(400, "Please check the highlighted fields.", { confirmPassword: "The passwords don't match" });
     }
     const result = await claim.sendWith((card) => api.post<{ user: User; claimed?: Claimed }>("/auth/signup", { ...values, claim: card }));
-    await navigate(result.claimed?.event ? `/event/${result.claimed.event.id}` : next, { replace: true });
     queryClient.setQueryData(["me"], result.user);
-    void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "claim" });
-    announceClaim(result.claimed);
+    refreshAll();
+    if (result.claimed) await afterClaim(result.claimed);
+    else await navigate(next, { replace: true });
   });
 
   if (user && !pending) return token ? <LinkToAccount user={user} token={token} /> : <Navigate to={next} replace />;

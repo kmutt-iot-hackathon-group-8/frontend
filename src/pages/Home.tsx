@@ -1,4 +1,4 @@
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, CreditCard, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import CalendarWidget from "../components/CalendarWidget";
@@ -9,6 +9,7 @@ import { ListSkeleton, LoadError, Notice } from "../components/States";
 import type { EventInfo, User } from "../lib/api";
 import { formatDate, formatWhen, groupEvents, isOnDate } from "../lib/dates";
 import { useEvents, useMyEvents, useUser } from "../lib/queries";
+import { useDialog } from "../lib/useDialog";
 
 // Mod's place at the door: a wall, and a table along the bottom.
 function Door({ children }: { children: ReactNode }) {
@@ -37,6 +38,8 @@ function Welcome({ next }: { next: EventInfo | undefined }) {
 
 function NextEvent({ user, event }: { user: User; event: EventInfo | undefined }) {
   const here = event?.myStatus === "present";
+  const hasCard = user.cards.length > 0;
+  const { open } = useDialog();
   return (
     <Door>
       <div className="flex min-h-72 items-end justify-between gap-2 sm:min-h-84">
@@ -50,13 +53,18 @@ function NextEvent({ user, event }: { user: User; event: EventInfo | undefined }
                 {formatWhen(event)}
                 {event.location && <span className="block wrap-anywhere">{event.location}</span>}
               </p>
-              <Link to={user.cardId || here ? `/event/${event.id}` : "/profile?link=1"} className="btn mt-5">{user.cardId || here ? "Open event" : "Link your card"}</Link>
+              <Link to={`/event/${event.id}`} className="btn mt-5">Open event</Link>
             </>
           ) : (
-            <p className="mt-3 text-lg sm:text-xl">{user.cardId ? "Your card is ready. Pick an event below." : <><Link to="/profile?link=1" className="link">Link your card</Link> to check in with a tap.</>}</p>
+            <p className="mt-3 text-lg sm:text-xl">{hasCard ? "Your card is ready. Pick an event below." : "Add your card, and you can check in with a tap."}</p>
           )}
         </div>
-        <Mod mood={here ? "happy" : user.cardId ? "waiting" : "curious"} className="mt-8 mb-20 -mr-2 w-32 shrink-0 self-end sm:mr-0 sm:mb-24 sm:w-72" />
+        <Mod mood={here ? "happy" : hasCard ? "waiting" : "curious"} className="mt-8 mb-20 -mr-2 w-32 shrink-0 self-end sm:mr-0 sm:mb-24 sm:w-72" />
+      </div>
+      {/* They lie on the table. */}
+      <div className="absolute inset-x-0 bottom-0 z-20 mx-auto grid h-24 max-w-6xl grid-cols-2 items-center gap-3 px-4 sm:flex sm:h-28 sm:px-6">
+        <button type="button" onClick={() => open("card")} className={`px-3 sm:px-6 ${hasCard ? "btn-quiet" : "btn"}`}><CreditCard className="size-5 shrink-0" aria-hidden="true" /> Add card</button>
+        <button type="button" onClick={() => open("event")} className="btn-quiet px-3 sm:px-6"><CalendarPlus className="size-5 shrink-0" aria-hidden="true" /> Add event</button>
       </div>
     </Door>
   );

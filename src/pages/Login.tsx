@@ -6,7 +6,7 @@ import GoogleLogin from "../components/GoogleLogin";
 import { api, type Claimed, type User } from "../lib/api";
 import { safeNext, withoutProblem } from "../lib/paths";
 import { queryClient, useUser } from "../lib/queries";
-import { announceClaim, useClaim } from "../lib/useClaim";
+import { refreshAll, useAfterClaim, useClaim } from "../lib/useClaim";
 import { useSubmit } from "../lib/useSubmit";
 
 export default function Login() {
@@ -17,12 +17,13 @@ export default function Login() {
   const navigate = useNavigate();
   const { data: user } = useUser();
   const claim = useClaim(token);
+  const afterClaim = useAfterClaim();
   const { errors, message, pending, onSubmit } = useSubmit(async (values) => {
     const result = await claim.sendWith((card) => api.post<{ user: User; claimed?: Claimed }>("/auth/login", { ...values, claim: card }));
-    await navigate(result.claimed?.event ? `/event/${result.claimed.event.id}` : next, { replace: true });
     queryClient.setQueryData(["me"], result.user);
-    void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "claim" });
-    announceClaim(result.claimed);
+    refreshAll();
+    if (result.claimed) await afterClaim(result.claimed);
+    else await navigate(next, { replace: true });
   });
 
   if (user && !pending) return <Navigate to={token ? `/register?${rest}` : next} replace />;

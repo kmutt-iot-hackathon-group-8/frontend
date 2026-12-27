@@ -6,6 +6,7 @@ import { api, type EventInfo } from "../lib/api";
 import { moveEnd, newEventTimes, today } from "../lib/dates";
 import { queryClient } from "../lib/queries";
 import { shrinkPicture } from "../lib/shrinkPicture";
+import { putBoxOnEvent } from "../lib/useBoxCodes";
 import { useSubmit } from "../lib/useSubmit";
 import { ConfirmDialog } from "./Dialog";
 import Field, { FormMessage, TextArea } from "./Field";
@@ -60,7 +61,7 @@ function PicturePicker({ current, onPick }: { current: string | null; onPick: (f
 
 export default function EventForm({ event }: { event?: EventInfo }) {
   const navigate = useNavigate();
-  // Set when the form was opened while setting up a box.
+  // Set when a box waits for this event.
   const setup = useSearchParams()[0].get("setup");
   const [picture, setPicture] = useState<Promise<File> | null>(null);
   const [changed, setChanged] = useState(false);
@@ -80,16 +81,26 @@ export default function EventForm({ event }: { event?: EventInfo }) {
         pictureProblem = error instanceof Error ? error.message : "Please try again.";
       }
     }
+    let boxProblem = "";
+    if (setup) {
+      try {
+        await putBoxOnEvent(setup, result);
+      } catch (error) {
+        boxProblem = error instanceof Error ? error.message : "Please try again.";
+      }
+    }
     await queryClient.invalidateQueries();
+    if (boxProblem) toast.error(`The event is saved, but the box isn't connected. ${boxProblem}`, { duration: 10_000 });
     if (pictureProblem) toast.error(`The event is saved, but the picture isn't. ${pictureProblem}`, { duration: 10_000 });
-    else toast.success(event ? "Changes saved" : "Event created");
+    // A box that waited for this event has its own message.
+    if (!pictureProblem && !setup) toast.success(event ? "Changes saved" : "Event created");
     setDone(result.id);
   });
 
   // Leaves only once the page knows it's saved, so the question about unsaved changes stays closed.
   useEffect(() => {
-    if (done !== null) void navigate(setup ? `/setup/${encodeURIComponent(setup)}` : `/event/${done}/attendees`, { replace: true });
-  }, [done, navigate, setup]);
+    if (done !== null) void navigate(`/event/${done}/attendees`, { replace: true });
+  }, [done, navigate]);
 
   const [times] = useState(() => event ?? newEventTimes());
   const start = useRef({ date: times.startDate, time: times.startTime });

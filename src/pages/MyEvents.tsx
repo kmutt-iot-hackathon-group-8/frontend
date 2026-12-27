@@ -5,15 +5,17 @@ import EventRow from "../components/EventRow";
 import { ListSkeleton, LoadError, Notice } from "../components/States";
 import { groupEvents } from "../lib/dates";
 import { useMyEvents } from "../lib/queries";
+import { useDialog } from "../lib/useDialog";
 
 function EventList({ kind }: { kind: "created" | "registered" }) {
+  const { open } = useDialog();
   const { data: events, error, refetch } = useMyEvents(kind);
   if (!events) return error ? <LoadError error={error} onRetry={() => void refetch()} /> : <ListSkeleton />;
   if (events.length === 0) {
     return kind === "created" ? (
       <Notice mood="curious">
         <p>You haven't made an event yet.</p>
-        <Link to="/add-event" className="btn">Make your first event</Link>
+        <button type="button" onClick={() => open("event")} className="btn">Make your first event</button>
       </Notice>
     ) : (
       <Notice mood="curious">
@@ -38,8 +40,9 @@ function EventList({ kind }: { kind: "created" | "registered" }) {
 
 export function CreatedEvents() {
   const { data: events } = useMyEvents("created");
+  const { open } = useDialog();
   return (
-    <Page title="Events you host" aside={events && events.length > 0 && <Link to="/add-event" className="btn"><Plus className="size-5" aria-hidden="true" /> New event</Link>}>
+    <Page title="Events you host" aside={events && events.length > 0 && <button type="button" onClick={() => open("event")} className="btn"><Plus className="size-5" aria-hidden="true" /> New event</button>}>
       <EventList kind="created" />
     </Page>
   );

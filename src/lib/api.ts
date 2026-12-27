@@ -21,7 +21,8 @@ export type EventInfo = {
   myStatus: AttendeeStatus | null;
 };
 
-export type User = { id: number; firstName: string; lastName: string; email: string; cardId: string | null };
+export type User = { id: number; firstName: string; lastName: string; email: string; cards: Card[] };
+export type Card = { id: number; number: string; name: string | null };
 export type Logins = { hasPassword: boolean; hasGoogle: boolean };
 export type Attendee = { id: number; name: string; email: string; status: AttendeeStatus };
 export type EventSummary = { id: number; title: string };
@@ -30,7 +31,8 @@ export type OwnBox = Box & { shared: boolean; event: EventSummary | null };
 export type BoxState = { name: string; event: EventSummary | null };
 export type PickableEvent = Pick<EventInfo, "id" | "title" | "status" | "startDate" | "endDate" | "startTime" | "endTime">;
 export type BoxSetup = { box: { name: string }; current: number | null; events: PickableEvent[] };
-export type Claimed = { hasCard: boolean; event: EventSummary | null };
+export type ClaimInfo = { hasCard: boolean; event: EventSummary | null };
+export type Claimed = ClaimInfo & { setup: string | null }; // setup: the box is free, and this sets it up
 
 export class ApiError extends Error {
   readonly status: number;

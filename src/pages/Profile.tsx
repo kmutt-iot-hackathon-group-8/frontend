@@ -1,16 +1,15 @@
-import { useMutation } from "@tanstack/react-query";
+import { CalendarPlus } from "lucide-react";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Page } from "../components/BackLink";
-import CardArt from "../components/CardArt";
-import CardLinker from "../components/CardLinker";
-import { ConfirmDialog } from "../components/Dialog";
 import Field, { FormMessage } from "../components/Field";
 import { GoogleConnection } from "../components/GoogleLogin";
 import YourBoxes from "../components/YourBoxes";
+import YourCards from "../components/YourCards";
 import { api, type User } from "../lib/api";
 import { queryClient, useLogins, useLogout, useUser } from "../lib/queries";
+import { useDialog } from "../lib/useDialog";
 import { useSubmit } from "../lib/useSubmit";
 
 function AccountForm({ user }: { user: User }) {
@@ -43,60 +42,37 @@ function AccountForm({ user }: { user: User }) {
   );
 }
 
-function YourCard({ user, onLink }: { user: User; onLink: () => void }) {
-  const [unlinking, setUnlinking] = useState(false);
-  const unlink = useMutation({
-    mutationFn: () => api.delete<{ user: User }>("/me/card"),
-    onSuccess: (result) => {
-      queryClient.setQueryData(["me"], result.user);
-      setUnlinking(false);
-      toast.success("Card unlinked");
-    },
-  });
+function HostEvents() {
+  const { open } = useDialog();
   return (
-    <section aria-labelledby="your-card">
-      <h2 id="your-card" className="mb-4 text-2xl">Your card</h2>
-      {user.cardId ? (
-        <>
-          <CardArt name={`${user.firstName} ${user.lastName}`} note={user.cardId} className="max-w-80" />
-          <p className="mt-4 text-lg">Tap it at the door of any event to check in.</p>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <button type="button" onClick={onLink} className="btn-quiet px-5">Change card</button>
-            <button type="button" onClick={() => setUnlinking(true)} className="btn-quiet border-danger px-5 text-danger hover:bg-rose">Unlink</button>
-          </div>
-        </>
-      ) : (
-        <>
-          <div aria-hidden="true" className="aspect-[1.6] max-w-80 rounded-[8%/12.8%] border-2 border-dashed border-line bg-cream" />
-          <p className="mt-4 text-lg">No card yet. Any card a phone can read works, like a student ID or a bus card.</p>
-          <button type="button" onClick={onLink} className="btn mt-3">Link a card</button>
-        </>
-      )}
-      {unlinking && (
-        <ConfirmDialog title="Unlink this card?" action="Unlink" pending={unlink.isPending} onConfirm={() => unlink.mutate()} onClose={() => setUnlinking(false)}>
-          Tapping it at the door won't check you in any more.
-        </ConfirmDialog>
-      )}
+    <section aria-labelledby="host">
+      <h2 id="host" className="text-2xl">Your events</h2>
+      <p className="mt-1 text-lg">Host something and let people check in with a tap.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" onClick={() => open("event")} className="btn px-5"><CalendarPlus className="size-5" aria-hidden="true" /> Add event</button>
+        <Link to="/created-events" className="link inline-flex min-h-11 items-center">Events you host</Link>
+      </div>
     </section>
   );
 }
 
 export default function Profile() {
   const { data: user } = useUser();
-  const [params, setParams] = useSearchParams();
   const logout = useLogout();
   if (!user) return null;
   return (
     <Page title="Your account" aside={<button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="btn-quiet px-5">Log out</button>}>
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[22rem_1fr]">
-        <YourCard user={user} onLink={() => setParams({ link: "1" }, { replace: true })} />
+        <div className="space-y-12">
+          <YourCards user={user} />
+          <HostEvents />
+        </div>
         <div className="max-w-xl space-y-12">
           <AccountForm user={user} />
           <GoogleConnection />
           <YourBoxes />
         </div>
       </div>
-      {params.has("link") && <CardLinker user={user} onClose={() => setParams({}, { replace: true })} />}
     </Page>
   );
 }

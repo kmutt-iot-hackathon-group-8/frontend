@@ -11,15 +11,13 @@ function describe(error: unknown) {
   return "The camera didn't start. Please try again.";
 }
 
-type CodeScannerProps = { paused: boolean; onCode: (text: string) => void; onProblem: (problem: string) => void };
+type CodeScannerProps = { onCode: (text: string) => Promise<void>; onProblem: (problem: string) => void };
 
 // Shows the camera and reads the QR code in front of it. The picture never leaves the phone.
-export default function CodeScanner({ paused, onCode, onProblem }: CodeScannerProps) {
+export default function CodeScanner({ onCode, onProblem }: CodeScannerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [isLive, setIsLive] = useState(false);
-  const found = useEffectEvent((text: string) => {
-    if (!paused) onCode(text);
-  });
+  const found = useEffectEvent((text: string) => onCode(text));
   const failed = useEffectEvent((error: unknown) => onProblem(describe(error)));
 
   useEffect(() => {
@@ -38,7 +36,8 @@ export default function CodeScanner({ paused, onCode, onProblem }: CodeScannerPr
       const look = async () => {
         const text = node.readyState >= node.HAVE_CURRENT_DATA ? await read(node).catch(() => null) : null;
         if (stopped) return;
-        if (text) found(text);
+        if (text) await found(text);
+        if (stopped) return;
         timer = window.setTimeout(() => void look(), LOOK_EVERY_MS);
       };
       if (stopped) return;

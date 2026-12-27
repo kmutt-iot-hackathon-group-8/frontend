@@ -8,7 +8,7 @@ export default function Privacy() {
         <ul className="list-disc space-y-2 pl-6">
           <li>Your name and email.</li>
           <li>Your password, scrambled so nobody can read it, or your Google account's ID if you log in with Google.</li>
-          <li>The number of the card you link. We don't read or keep anything else on the card.</li>
+          <li>The number of each card you link, and the name you give it. We don't read or keep anything else on a card.</li>
           <li>The events you make, register for and check in to, and the pictures you add to them.</li>
           <li>When you logged in, and which browser you used.</li>
         </ul>
@@ -25,7 +25,7 @@ export default function Privacy() {
         <p>One cookie keeps you logged in, for up to 30 days. Logging in with Google uses another one for a few minutes. There are no ad cookies.</p>
       </Part>
       <Part title="Changing or deleting it">
-        <p>You can change your details and unlink your card in your account. To get a copy of your data, or to have your account deleted, write to <ContactLink /> from the email you signed up with. We keep your account until you ask us to delete it.</p>
+        <p>You can change your details and remove your cards in your account. To get a copy of your data, or to have your account deleted, write to <ContactLink /> from the email you signed up with. We keep your account until you ask us to delete it.</p>
       </Part>
     </TextPage>
   );

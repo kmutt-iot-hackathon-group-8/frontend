@@ -5,7 +5,7 @@ export default function Terms() {
     <TextPage title="Terms" updated="December 27, 2026">
       <p>ModTap is a free student project from KMUTT in Bangkok, run by Oakar. By using it, you agree to what's on this page.</p>
       <Part title="Your account">
-        <p>Use your own name and email, and link only a card that belongs to you. Keep your password to yourself. If you lose your card, unlink it in your account.</p>
+        <p>Use your own name and email, and link only a card that belongs to you. Keep your password to yourself. If you lose your card, remove it in your account.</p>
       </Part>
       <Part title="Events">
         <p>Organisers run their own events and are responsible for what they post. Only add pictures and text you're allowed to use. Use the guest list only for that event, and don't pass it on.</p>

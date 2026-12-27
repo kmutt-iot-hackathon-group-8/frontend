@@ -1,7 +1,8 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { api, ApiError, type Claimed } from "./api";
+import { api, ApiError, type ClaimInfo, type Claimed } from "./api";
+import { withDialog } from "./dialogs";
 import { queryClient } from "./queries";
 import { formatName } from "./text";
 
@@ -9,7 +10,7 @@ import { formatName } from "./text";
 export function useClaim(token: string | null) {
   const claim = useQuery({
     queryKey: ["claim", token],
-    queryFn: () => api.get<Claimed>(`/claims/${encodeURIComponent(token ?? "")}`),
+    queryFn: () => api.get<ClaimInfo>(`/claims/${encodeURIComponent(token ?? "")}`),
     enabled: token !== null,
     retry: false,
     refetchOnWindowFocus: false,
@@ -32,25 +33,24 @@ export function useClaim(token: string | null) {
   return { ...claim, sendWith };
 }
 
-// Gives the claim to the person who's logged in, then shows what it was for.
-export function useTakeClaim(onError: (error: Error) => void) {
+export const refreshAll = () => void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "claim" });
+
+// Where to go once a box's code did its work, and what to say there.
+export function useAfterClaim() {
   const navigate = useNavigate();
-  return useMutation({
-    mutationFn: (token: string) => api.post<{ claimed: Claimed }>(`/claims/${encodeURIComponent(token)}`),
-    onSuccess: async ({ claimed }) => {
-      await navigate(claimed.event ? `/event/${claimed.event.id}` : "/profile", { replace: true });
-      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "claim" });
-      announceClaim(claimed);
-    },
-    onError,
-  });
+  return async (claimed: Claimed) => {
+    if (claimed.event) {
+      await navigate(`/event/${claimed.event.id}`, { replace: true });
+      const heading = claimed.hasCard ? "Card linked. You're checked in" : "You're checked in";
+      toast.success(heading, { id: `checked-in-${claimed.event.id}`, description: formatName(claimed.event.title), duration: 8000 });
+    } else {
+      await navigate(`/profile${withDialog("", "linked", { setup: claimed.setup ?? undefined })}`, { replace: true });
+    }
+  };
 }
 
-export function announceClaim(claimed: Claimed | undefined) {
-  if (!claimed) return;
-  if (claimed.event) {
-    toast.success(claimed.hasCard ? "Card linked. You're checked in" : "You're checked in", { id: `checked-in-${claimed.event.id}`, description: formatName(claimed.event.title), duration: 8000 });
-  } else {
-    toast.success("Card linked. You can tap it to check in.", { duration: 8000 });
-  }
+export async function takeClaim(token: string) {
+  const { claimed } = await api.post<{ claimed: Claimed }>(`/claims/${encodeURIComponent(token)}`);
+  refreshAll();
+  return claimed;
 }

@@ -4,9 +4,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api, type Box, type EventInfo } from "../lib/api";
 import { queryClient, useBoxes } from "../lib/queries";
+import { useDialog } from "../lib/useDialog";
 import { useSubmit } from "../lib/useSubmit";
 import Dialog, { ConfirmDialog } from "./Dialog";
 import Field, { FormMessage } from "./Field";
+import HostIcon from "./HostIcon";
 
 function RenameBox({ path, box, onClose }: { path: string; box: Box; onClose: () => void }) {
   const { errors, message, pending, onSubmit } = useSubmit(async (values) => {
@@ -31,6 +33,7 @@ function RenameBox({ path, box, onClose }: { path: string; box: Box; onClose: ()
 
 export default function EventBoxes({ event }: { event: EventInfo }) {
   const { data: boxes } = useBoxes(event.id);
+  const { open } = useDialog();
   const [renaming, setRenaming] = useState<Box | null>(null);
   const [removing, setRemoving] = useState<Box | null>(null);
   const path = `/events/${event.id}/boxes`;
@@ -47,7 +50,7 @@ export default function EventBoxes({ event }: { event: EventInfo }) {
     <section aria-label="Check-in boxes" className="panel p-5 sm:px-6">
       <h2 className="text-xl">{boxes.length > 1 ? "Check-in boxes" : "Check-in box"}</h2>
       {boxes.length === 0 ? (
-        <p className="mt-1">None yet. Tap your card on a box, then pick this event on its screen.</p>
+        <p className="mt-1">None yet. Connect one, and people can check in with a tap.</p>
       ) : (
         <ul className="mt-2 divide-y-2 divide-edge">
           {boxes.map((box) => (
@@ -66,10 +69,13 @@ export default function EventBoxes({ event }: { event: EventInfo }) {
           ))}
         </ul>
       )}
+      <button type="button" onClick={() => open("box", { event: String(event.id) })} className={`mt-4 w-full ${boxes.length > 0 ? "btn-quiet" : "btn"}`}>
+        <HostIcon className="size-5" /> {boxes.length > 0 ? "Connect another box" : "Connect a box"}
+      </button>
       {renaming && <RenameBox path={path} box={renaming} onClose={() => setRenaming(null)} />}
       {removing && (
         <ConfirmDialog title={`Stop using ${removing.name}?`} action={remove.isPending ? "Stopping..." : "Stop using it"} pending={remove.isPending} onConfirm={() => remove.mutate(removing)} onClose={() => setRemoving(null)}>
-          Card taps on it won't count for this event any more. To use it again, set it up at the box.
+          Card taps on it won't count for this event any more. To use it again, connect it again.
         </ConfirmDialog>
       )}
     </section>

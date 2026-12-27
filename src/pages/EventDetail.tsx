@@ -6,11 +6,14 @@ import { toast } from "sonner";
 import BackLink from "../components/BackLink";
 import { NotFound } from "../components/ErrorPage";
 import EventImage from "../components/EventImage";
+import HostIcon from "../components/HostIcon";
 import { PeekingMod, type Mood } from "../components/Mod";
 import { Loading, LoadError } from "../components/States";
 import { api, ApiError, type EventInfo } from "../lib/api";
 import { formatDate, formatDateRange, formatTime } from "../lib/dates";
+import { hasCamera } from "../lib/device";
 import { queryClient, useEvent, useUser } from "../lib/queries";
+import { useDialog } from "../lib/useDialog";
 
 const fullDate = { weekday: "short", month: "short", day: "numeric", year: "numeric" } as const;
 
@@ -31,6 +34,7 @@ function Contact({ value }: { value: string }) {
 type Panel = { mood: Mood; color: string; heading: string; detail?: string; action?: ReactNode };
 
 function usePanel(event: EventInfo): Panel {
+  const { open } = useDialog();
   const { data: user } = useUser();
   const navigate = useNavigate();
   const register = useMutation({
@@ -44,15 +48,21 @@ function usePanel(event: EventInfo): Panel {
   });
   const count = `${event.attendeeCount} ${event.attendeeCount === 1 ? "person" : "people"} on the list`;
   if (event.isOwner) {
-    return { mood: event.status === "ended" ? "sleepy" : "smug", color: "bg-coral", heading: "This is your event", detail: count, action: <Link to={`/event/${event.id}/attendees`} className="btn w-full">See attendees</Link> };
+    return { mood: event.status === "ended" ? "sleepy" : "smug", color: "bg-coral", heading: "This is your event", detail: count, action: (
+      <div className="space-y-3">
+        <Link to={`/event/${event.id}/attendees`} className="btn w-full">See attendees</Link>
+        {event.status !== "ended" && <button type="button" onClick={() => open("box", { event: String(event.id) })} className="btn-quiet w-full"><HostIcon className="size-5" /> Connect a box</button>}
+      </div>
+    ) };
   }
   if (event.myStatus === "present") return { mood: "happy", color: "bg-mint", heading: "You're checked in", detail: "Enjoy the event." };
   if (event.status === "ended") return { mood: "asleep", color: "bg-dusk", heading: "This event is over" };
   if (event.myStatus === "absent") return { mood: "sorry", color: "bg-rose", heading: "You're marked absent", detail: "Ask the organiser if that's wrong." };
   if (event.myStatus === "registered") {
-    return user?.cardId
-      ? { mood: "wink", color: "bg-butter", heading: "You're registered", detail: "Tap your card at the door to check in." }
-      : { mood: "curious", color: "bg-butter", heading: "You're registered", detail: "Link a card and you can check in with a tap.", action: <Link to="/profile?link=1" className="btn w-full">Link your card</Link> };
+    const byPhone = hasCamera && <button type="button" onClick={() => open("scan")} className="link min-h-11">No card with you? Scan the box's code</button>;
+    return user?.cards.length
+      ? { mood: "wink", color: "bg-butter", heading: "You're registered", detail: "Tap your card at the door to check in.", action: byPhone }
+      : { mood: "curious", color: "bg-butter", heading: "You're registered", detail: "Add a card and you can check in with a tap.", action: <><button type="button" onClick={() => open("card")} className="btn w-full">Add card</button>{byPhone && <p className="mt-2">{byPhone}</p>}</> };
   }
   if (event.registration === "not_open") return { mood: "sleepy", color: "bg-dusk", heading: "Not open yet", detail: `Registration opens on ${formatDate(event.registrationOpens)}.` };
   if (event.registration === "closed") return { mood: "pout", color: "bg-dusk", heading: "Registration has closed", detail: "The organiser can still add you." };

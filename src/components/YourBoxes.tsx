@@ -35,7 +35,7 @@ export default function YourBoxes() {
               {box.name} {box.online ? "is on" : "is off"}
             </p>
             <p className="mt-1 wrap-anywhere">
-              {box.event ? <>Used for <Link to={`/event/${box.event.id}`} className="link">{box.event.title}</Link></> : "Not set up for an event. Tap your card on it to pick one."}
+              {box.event ? <>Used for <Link to={`/event/${box.event.id}`} className="link">{box.event.title}</Link></> : <>Free. To use it, open one of <Link to="/created-events" className="link">your events</Link> and connect it there.</>}
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6">
               <label className="flex min-h-11 items-center gap-3">

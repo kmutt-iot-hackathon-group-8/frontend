@@ -24,7 +24,7 @@ export function useSubmit(send: (values: Record<string, string>, form: HTMLFormE
     busy.current = true;
     const form = event.currentTarget;
     const values: Record<string, string> = {};
-    for (const [name, value] of new FormData(form)) if (typeof value === "string") values[name] = value;
+    for (const [name, value] of new FormData(form, (event.nativeEvent as SubmitEvent).submitter)) if (typeof value === "string") values[name] = value;
     setPending(true);
     setErrors({});
     setMessage("");
