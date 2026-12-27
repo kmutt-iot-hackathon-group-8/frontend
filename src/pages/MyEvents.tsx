@@ -1,0 +1,54 @@
+import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Page } from "../components/BackLink";
+import EventRow from "../components/EventRow";
+import { ListSkeleton, LoadError, Notice } from "../components/States";
+import { groupEvents } from "../lib/dates";
+import { useMyEvents } from "../lib/queries";
+
+function EventList({ kind }: { kind: "created" | "registered" }) {
+  const { data: events, error, refetch } = useMyEvents(kind);
+  if (!events) return error ? <LoadError error={error} onRetry={() => void refetch()} /> : <ListSkeleton />;
+  if (events.length === 0) {
+    return kind === "created" ? (
+      <Notice mood="curious">
+        <p>You haven't made an event yet.</p>
+        <Link to="/add-event" className="btn">Make your first event</Link>
+      </Notice>
+    ) : (
+      <Notice mood="curious">
+        <p>You haven't registered for an event yet.</p>
+        <Link to="/" className="btn">See all events</Link>
+      </Notice>
+    );
+  }
+  return (
+    <div className="max-w-4xl space-y-10">
+      {groupEvents(events).map((group) => (
+        <section key={group.name}>
+          <h2 className="mb-3 text-xl">{group.name}</h2>
+          <div className="grid gap-4">
+            {group.events.map((event) => <EventRow key={event.id} event={event} to={kind === "created" ? `/event/${event.id}/attendees` : `/event/${event.id}`} />)}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export function CreatedEvents() {
+  const { data: events } = useMyEvents("created");
+  return (
+    <Page title="Events you host" aside={events && events.length > 0 && <Link to="/add-event" className="btn"><Plus className="size-5" aria-hidden="true" /> New event</Link>}>
+      <EventList kind="created" />
+    </Page>
+  );
+}
+
+export function RegisteredEvents() {
+  return (
+    <Page title="Events you're going to">
+      <EventList kind="registered" />
+    </Page>
+  );
+}

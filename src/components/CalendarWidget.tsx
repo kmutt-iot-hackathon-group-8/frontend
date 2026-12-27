@@ -1,94 +1,63 @@
-import { useState } from 'react';
+import { useState } from "react";
+import { formatDate, today, toDateText } from "../lib/dates";
 
-interface CalendarWidgetProps {
-  selectedDate: Date | null;
-  onSelectDate: (date: Date | null) => void;
-}
+const MONTHS = Array.from({ length: 12 }, (_, month) => new Date(2026, month, 1).toLocaleDateString("en-US", { month: "long" }));
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const selectStyle = "min-h-11 rounded-full bg-transparent px-2 font-display text-lg hover:bg-cream";
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
+type CalendarWidgetProps = { selected: string | null; onSelect: (date: string | null) => void; hasEvent: (date: string) => boolean };
 
-const YEARS = Array.from({ length: 10 }, (_, i) => 2025 + i);
-
-const CalendarWidget = ({ selectedDate, onSelectDate }: CalendarWidgetProps) => {
-  const [currentDate, setCurrentDate] = useState(new Date());
-
-  const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
-  const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
-
-  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-  const blanks = Array.from({ length: firstDayOfMonth }, (_, i) => i);
-
-  const isSelected = (day: number) => {
-    if (!selectedDate) return false;
-    return (
-      selectedDate.getDate() === day &&
-      selectedDate.getMonth() === currentDate.getMonth() &&
-      selectedDate.getFullYear() === currentDate.getFullYear()
-    );
-  };
-
-  const handleDayClick = (day: number) => {
-    const newDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    if (selectedDate && newDate.getTime() === selectedDate.getTime()) {
-      onSelectDate(null);
-    } else {
-      onSelectDate(newDate);
-    }
-  };
+export default function CalendarWidget({ selected, onSelect, hasEvent }: CalendarWidgetProps) {
+  const [shown, setShown] = useState(() => {
+    const start = selected ? new Date(`${selected}T00:00`) : new Date();
+    return { year: start.getFullYear(), month: start.getMonth() };
+  });
+  const thisYear = new Date().getFullYear();
+  const firstWeekday = new Date(shown.year, shown.month, 1).getDay();
+  const dayCount = new Date(shown.year, shown.month + 1, 0).getDate();
+  const now = today();
 
   return (
-    <div className="bg-white border-2 border-zinc-200 rounded-2xl p-6 shadow-sm h-full flex flex-col">
-      <div className="flex justify-left items-center mb-6 gap-2">
-        <select
-          value={currentDate.getMonth()}
-          onChange={(e) => setCurrentDate(new Date(currentDate.getFullYear(), parseInt(e.target.value), 1))}
-          className="bg-transparent font-bold text-zinc-900 text-lg border-none focus:ring-0 cursor-pointer hover:bg-zinc-50 rounded px-2 py-1"
-        >
-          {MONTH_NAMES.map((m, i) => (
-            <option key={m} value={i}>{m}</option>
+    <div className="panel p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <select aria-label="Month" value={shown.month} onChange={(event) => setShown({ ...shown, month: Number(event.target.value) })} className={selectStyle}>
+          {MONTHS.map((name, month) => (
+            <option key={name} value={month}>{name}</option>
           ))}
         </select>
-
-        <select
-          value={currentDate.getFullYear()}
-          onChange={(e) => setCurrentDate(new Date(parseInt(e.target.value), currentDate.getMonth(), 1))}
-          className="bg-transparent font-bold text-zinc-900 text-lg border-none focus:ring-0 cursor-pointer hover:bg-zinc-50 rounded px-2 py-1"
-        >
-          {YEARS.map(y => (
-            <option key={y} value={y}>{y}</option>
+        <select aria-label="Year" value={shown.year} onChange={(event) => setShown({ ...shown, year: Number(event.target.value) })} className={selectStyle}>
+          {Array.from({ length: 7 }, (_, index) => thisYear - 2 + index).map((year) => (
+            <option key={year} value={year}>{year}</option>
           ))}
         </select>
       </div>
-
-      <div className="grid grid-cols-7 gap-2 mb-2 text-center">
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-          <div key={i} className="text-xs font-medium text-zinc-400">{d}</div>
+      <div className="grid grid-cols-7 justify-items-center text-center">
+        {WEEKDAYS.map((name) => (
+          <abbr key={name} title={name} className="mb-1 text-sm font-semibold text-soft no-underline">{name[0]}</abbr>
         ))}
-      </div>
-
-      <div className="grid grid-cols-7 gap-2 flex-1 content-start">
-        {blanks.map((_, i) => <div key={`blank-${i}`} />)}
-        {days.map((day) => (
-          <button
-            key={day}
-            onClick={() => handleDayClick(day)}
-            className={`
-              h-9 w-9 rounded-full flex items-center justify-center text-sm transition-all duration-200
-              ${isSelected(day)
-                ? 'text-white font-medium shadow-md scale-110'
-                : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'}
-            `}
-            style={isSelected(day) ? { backgroundColor: '#1BB3A0' } : undefined}
-          >
-            {day}
-          </button>
-        ))}
+        {Array.from({ length: dayCount }, (_, index) => {
+          const date = toDateText(new Date(shown.year, shown.month, index + 1));
+          const isSelected = date === selected;
+          const busy = hasEvent(date);
+          return (
+            <button
+              key={date}
+              type="button"
+              aria-pressed={isSelected}
+              aria-current={date === now ? "date" : undefined}
+              aria-label={`${formatDate(date, { month: "long", day: "numeric" })}${busy ? ", has events" : ""}`}
+              onClick={() => onSelect(isSelected ? null : date)}
+              style={index === 0 ? { gridColumnStart: firstWeekday + 1 } : undefined}
+              className={`relative flex h-11 w-full max-w-11 items-center justify-center rounded-full transition-colors ${
+                isSelected ? "bg-teal font-bold text-white" : "hover:bg-cream aria-[current=date]:font-bold aria-[current=date]:text-teal"
+              }`}
+            >
+              {index + 1}
+              {busy && <span aria-hidden="true" className={`absolute bottom-1 size-1.5 rounded-full ${isSelected ? "bg-white" : "bg-coral-deep"}`} />}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
-};
-
-export default CalendarWidget;
+}

@@ -1,345 +1,128 @@
-import { Calendar, Clock, ArrowRight, User, Info, Timer, ArrowLeft } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useState, useEffect } from 'react';
-import { Mosaic } from 'react-loading-indicators';
-import { toast } from 'sonner';
+import { useMutation } from "@tanstack/react-query";
+import { CalendarDays, Clock, MapPin, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import BackLink from "../components/BackLink";
+import { NotFound } from "../components/ErrorPage";
+import EventImage from "../components/EventImage";
+import { PeekingMod, type Mood } from "../components/Mod";
+import { Loading, LoadError } from "../components/States";
+import { api, ApiError, type EventInfo } from "../lib/api";
+import { formatDate, formatDateRange, formatTime } from "../lib/dates";
+import { queryClient, useEvent, useUser } from "../lib/queries";
 
-// Extended Event Interface for detail view (matches v1 API response)
-interface DetailedEvent {
-  eventid: number;
-  title: string;
-  description: string;
-  image: string;
-  startDate: string;
-  endDate: string;
-  startTime: string;
-  endTime: string;
-  regisStart: string;
-  regisEnd: string;
-  contact: string;
-  location: string;
-  attendeeCount: number;
-  status: string;
+const fullDate = { weekday: "short", month: "short", day: "numeric", year: "numeric" } as const;
+
+function Fact({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <p className="flex gap-3">
+      <Icon className="mt-1 size-5 shrink-0 text-line" aria-hidden="true" />
+      <span className="min-w-0 wrap-anywhere">{children}</span>
+    </p>
+  );
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+function Contact({ value }: { value: string }) {
+  const href = /^\S+@\S+\.\S+$/.test(value) ? `mailto:${value}` : /^\+?[\d\s()-]{8,}$/.test(value) ? `tel:${value.replace(/[^\d+]/g, "")}` : null;
+  return href ? <a href={href} className="link">{value}</a> : <>{value}</>;
+}
 
-const EventDetail = () => {
+type Panel = { mood: Mood; color: string; heading: string; detail?: string; action?: ReactNode };
+
+function usePanel(event: EventInfo): Panel {
+  const { data: user } = useUser();
   const navigate = useNavigate();
-  const { id } = useParams<{ id: string }>();
-  const [event, setEvent] = useState<DetailedEvent | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [userStatus, setUserStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchEventDetail = async () => {
-      try {
-        const response = await fetch(`${BASE_URL}/api/v1/events/${id}`);
-        if (response.ok) {
-          const data = await response.json();
-          setEvent(data);
-        } else {
-          console.error('Failed to fetch event');
-        }
-      } catch (error) {
-        console.error('Error fetching event:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const fetchUserStatus = async () => {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      if (!user.uid || !id) return;
-
-      try {
-        const response = await fetch(`${BASE_URL}/api/v1/events/${id}/attendees`);
-        if (response.ok) {
-          const attendees: { uid: number; status: string }[] = await response.json();
-          const userAttendee = attendees.find((a) => a.uid === user.uid);
-          setUserStatus(userAttendee ? userAttendee.status : null);
-        }
-      } catch (error) {
-        console.error('Error fetching user status:', error);
-      }
-    };
-
-    if (id) {
-      fetchEventDetail();
-      fetchUserStatus();
-    }
-  }, [id]);
-
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><Mosaic color={["#2dbe8b", "#422dbe", "#be2d60", "#a8be2d"]} /></div>;
+  const register = useMutation({
+    mutationFn: () => api.post(`/events/${event.id}/registration`),
+    onSuccess: () => queryClient.invalidateQueries(),
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 401) void navigate(`/login?next=/event/${event.id}`);
+      else toast.error(error.message);
+      void queryClient.invalidateQueries();
+    },
+  });
+  const count = `${event.attendeeCount} ${event.attendeeCount === 1 ? "person" : "people"} on the list`;
+  if (event.isOwner) {
+    return { mood: event.status === "ended" ? "sleepy" : "smug", color: "bg-coral", heading: "This is your event", detail: count, action: <Link to={`/event/${event.id}/attendees`} className="btn w-full">See attendees</Link> };
   }
-
-  if (!event) {
-    return <div className="min-h-screen flex items-center justify-center">Event not found</div>;
+  if (event.myStatus === "present") return { mood: "happy", color: "bg-mint", heading: "You're checked in", detail: "Enjoy the event." };
+  if (event.status === "ended") return { mood: "asleep", color: "bg-dusk", heading: "This event is over" };
+  if (event.myStatus === "absent") return { mood: "sorry", color: "bg-rose", heading: "You're marked absent", detail: "Ask the organiser if that's wrong." };
+  if (event.myStatus === "registered") {
+    return user?.cardId
+      ? { mood: "wink", color: "bg-butter", heading: "You're registered", detail: "Tap your card at the door to check in." }
+      : { mood: "curious", color: "bg-butter", heading: "You're registered", detail: "Link a card and you can check in with a tap.", action: <Link to="/profile?link=1" className="btn w-full">Link your card</Link> };
   }
-
-  console.log('userStatus:', userStatus, 'event.status:', event.status, 'regisStart:', event.regisStart, 'regisEnd:', event.regisEnd, 'now:', new Date(), 'now < regisStart:', new Date() < new Date(event.regisStart), 'now > regisEnd:', new Date() > new Date(event.regisEnd));
-
-  const formatDate = (dateString: string | null | undefined) => {
-    if (!dateString) return 'Date TBD';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (event.registration === "not_open") return { mood: "sleepy", color: "bg-dusk", heading: "Not open yet", detail: `Registration opens on ${formatDate(event.registrationOpens)}.` };
+  if (event.registration === "closed") return { mood: "pout", color: "bg-dusk", heading: "Registration has closed", detail: "The organiser can still add you." };
+  return {
+    mood: "waiting",
+    color: "bg-mint",
+    heading: "Registration is open",
+    detail: `Until ${formatDate(event.registrationCloses)}`,
+    action: user ? (
+      <button type="button" disabled={register.isPending} onClick={() => register.mutate()} className="btn w-full">{register.isPending ? "Registering..." : "Register"}</button>
+    ) : (
+      <Link to={`/login?next=/event/${event.id}`} className="btn w-full">Log in to register</Link>
+    ),
   };
+}
 
-  const formatTime = (timeString: string | null | undefined) => {
-    if (!timeString) return '';
-    const date = new Date(timeString);
-    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  };
-
-  const handleRegister = async () => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
-    if (!user.uid) {
-      toast.error('Please login first');
-      return;
-    }
-
-    try {
-      const response = await fetch(`${BASE_URL}/api/v1/events/${id}/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid: user.uid }),
-      });
-      const data = await response.json();
-      if (data.success) {
-        toast.success('Registered successfully!');
-        setUserStatus('registered');
-        // Update attendee count
-        setEvent(prev => prev ? { ...prev, attendeeCount: prev.attendeeCount + 1 } : null);
-      } else {
-        toast.error(data.message || 'Registration failed');
-      }
-    } catch (error) {
-      console.error('Registration error:', error);
-      toast.error('Registration failed');
-    }
-  };
-
+function StatusPanel({ event }: { event: EventInfo }) {
+  const { mood, color, heading, detail, action } = usePanel(event);
   return (
-    <div className="min-h-screen bg-white text-zinc-900 font-montserrat pb-20 relative">
-      
-      {/* Back Button */}
-      <div className="absolute -top-10  left-4 sm:left-20 md:left-10 lg:left-20 z-30">
-        <button 
-          onClick={() => navigate('/')}
-          className="flex items-center justify-center hover:bg-gray-100 rounded-lg transition-colors"
-        >
-          <ArrowLeft size={43} className="text-black" />
-        </button>
-      </div>
-
-      <div className="max-w-7xl mt-9 mx-auto w-full p-3 sm:p-6">
-        
-        {/* Featured Header */}
-        <div className="w-full h-80 sm:h-96 rounded-xl overflow-hidden relative group text-white flex flex-col shadow-lg mb-6 sm:mb-8" style={{ backgroundColor: '#0D5958' }}>
-          <div className="absolute inset-0">
-            <img
-              src={event.image}
-              alt="Featured"
-              className="w-full h-full object-cover opacity-40"
-            />
-            <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, #0a3d3c 0%, rgba(13, 89, 88, 0.6) 50%, transparent 100%)' }} />
-          </div>
-
-          <div className="relative z-10 p-6 sm:p-10 flex flex-col h-full justify-end">
-            <div className="flex gap-4 mb-4">
-              {userStatus && (
-                <div className={`text-xs font-bold px-3 py-1.5 rounded-lg shadow-md ${userStatus === 'present' ? 'bg-[#2DBE8B] text-white' : userStatus === 'absent' ? 'bg-[#FF383C] text-white' : 'bg-[#FFCC00] text-black'}`}>
-                  {userStatus === 'present' ? 'Present' : userStatus === 'absent' ? 'Absent' : 'Registered'}
-                </div>
-              )}
-              <div className={`text-xs font-bold px-3 py-1.5 rounded-lg shadow-md ${event.status === 'ended' ? 'bg-gray-600 text-white' : event.status === 'ongoing' ? 'bg-green-600 text-white' : 'bg-blue-600 text-white'}`}>
-                {event.status === 'ended' ? 'Ended' : event.status === 'ongoing' ? 'Ongoing' : 'Upcoming'}
-              </div>
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-bold mb-4 leading-tight max-w-3xl">{event.title}</h1>
-
-            <div className="flex flex-wrap items-center gap-4 sm:gap-8 text-zinc-200 text-sm sm:text-base mb-6">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" style={{ color: '#1BB3A0' }} />
-                {formatDate(event.startDate)} - {formatDate(event.endDate)}
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5" style={{ color: '#1BB3A0' }} />
-                {formatTime(event.startTime)} - {formatTime(event.endTime)}
-              </div>
-              <div className="flex items-center gap-2">
-                <User className="w-5 h-5" style={{ color: '#1BB3A0' }} />
-                {event.location}
-              </div>
-            </div>
-            
-            <div className="w-full h-px bg-white/20" />
-          </div>
+    <div className="lg:sticky lg:top-28">
+      <PeekingMod mood={mood} />
+      <div className={`rounded-3xl border-2 border-line p-6 text-center transition-colors duration-300 ${color}`}>
+        <div role="status">
+          <h2 className="text-2xl">{heading}</h2>
+          {detail && <p className="mt-1 text-lg">{detail}</p>}
         </div>
-
-        {/* Grid Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          
-          {/* Details Card */}
-          <div className="bg-white border border-zinc-200 rounded-xl p-6 sm:p-8 shadow-sm flex flex-col h-full">
-            <div className="flex items-center gap-3 mb-6 border-b border-zinc-100 pb-4">
-              <div className="p-2 bg-zinc-50 rounded-lg">
-                <Info className="w-6 h-6" style={{ color: '#1BB3A0' }} />
-              </div>
-              <h2 className="text-2xl font-bold text-zinc-900">Details</h2>
-            </div>
-
-            <div className="space-y-8 flex-1">
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-2">Description</h3>
-                <p className="text-zinc-700 leading-relaxed">
-                  {event.description}
-                </p>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-2">Attendees</h3>
-                <p className="text-zinc-700 leading-relaxed">
-                  {event.attendeeCount} registered {event.attendeeCount === 1 ? 'attendee' : 'attendees'}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                
-                {/* Event Timeline */}
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                    <Calendar className="w-4 h-4" /> Event Schedule
-                  </h3>
-                  <div className="bg-zinc-50 p-5 rounded-xl border border-zinc-100 relative overflow-hidden">
-                    <div className="absolute left-6 top-6 bottom-6 w-0.5 bg-zinc-200" />
-                    
-                    <div className="relative z-10 space-y-6">
-                      <div className="flex gap-4 group">
-                        <div className="w-3 h-3 rounded-full bg-[#1BB3A0] ring-4 ring-white mt-1.5 shrink-0 z-10 shadow-sm" />
-                        <div>
-                          <span className="text-xs font-bold text-[#1BB3A0] uppercase tracking-wide block mb-0.5">Start</span>
-                          <p className="font-semibold text-zinc-900 leading-tight">{formatDate(event.startDate)}</p>
-                          <p className="text-sm text-zinc-500 mt-0.5">{formatTime(event.startTime)}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-4 group">
-                        <div className="w-3 h-3 rounded-full bg-zinc-400 ring-4 ring-white mt-1.5 shrink-0 z-10 shadow-sm" />
-                        <div>
-                          <span className="text-xs font-bold text-zinc-400 uppercase tracking-wide block mb-0.5">End</span>
-                          <p className="font-semibold text-zinc-900 leading-tight">{formatDate(event.endDate)}</p>
-                          <p className="text-sm text-zinc-500 mt-0.5">{formatTime(event.endTime)}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Registration Timeline */}
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                    <Timer className="w-4 h-4" /> Registration
-                  </h3>
-                  <div className="bg-zinc-50 p-5 rounded-xl border border-zinc-100 relative overflow-hidden">
-                    <div className="absolute left-6 top-6 bottom-6 w-0.5 bg-zinc-200" />
-                    
-                    <div className="relative z-10 space-y-6">
-                      <div className="flex gap-4 group">
-                        <div className="w-3 h-3 rounded-full bg-[#1BB3A0] ring-4 ring-white mt-1.5 shrink-0 z-10 shadow-sm" />
-                        <div>
-                          <span className="text-xs font-bold text-[#1BB3A0] uppercase tracking-wide block mb-0.5">Opens</span>
-                          <p className="font-semibold text-zinc-900 leading-tight">{formatDate(event.regisStart)}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-4 group">
-                        <div className="w-3 h-3 rounded-full bg-zinc-400 ring-4 ring-white mt-1.5 shrink-0 z-10 shadow-sm" />
-                        <div>
-                          <span className="text-xs font-bold text-zinc-400 uppercase tracking-wide block mb-0.5">Closes</span>
-                          <p className="font-semibold text-zinc-900 leading-tight">{formatDate(event.regisEnd)}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Contact Card */}
-          <div className="bg-white border border-zinc-200 rounded-xl p-6 sm:p-8 shadow-sm flex flex-col h-full">
-            <div className="flex items-center gap-3 mb-6 border-b border-zinc-100 pb-4">
-              <div className="p-2 bg-zinc-50 rounded-lg">
-                <User className="w-6 h-6" style={{ color: '#1BB3A0' }} />
-              </div>
-              <h2 className="text-2xl font-bold text-zinc-900">Contact Us</h2>
-            </div>
-
-            <div className="space-y-6">
-              <div className="flex items-start gap-4">
-                <div className="mt-1">
-                  <User className="w-5 h-5 text-zinc-400" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-1">Location</h3>
-                  <p className="text-zinc-700 leading-relaxed">{event.location}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-4">
-                <div className="mt-1">
-                  <User className="w-5 h-5 text-zinc-400" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-1">Contact Information</h3>
-                  <p className="text-zinc-700 leading-relaxed">{event.contact}</p>
-                </div>
-              </div>
-            </div>
-            
-            {/* Action Button */}
-            <div className="mt-auto pt-8 flex justify-end">
-              {userStatus === 'present' ? (
-                <div className="flex items-center justify-center gap-2 text-green-600 font-bold text-lg">
-                  ✓ Checked In
-                </div>
-              ) : userStatus === 'registered' ? (
-                <div className="flex items-center justify-center gap-2 text-gray-600 font-medium text-lg">
-                  Check in using your registered card at the event
-                </div>
-              ) : event.status === 'ended' ? (
-                <div className="flex items-center justify-center gap-2 text-gray-500 font-medium text-lg">
-                  Event has ended
-                </div>
-              ) : new Date() < new Date(event.regisStart) ? (
-                <div className="flex items-center justify-center gap-2 text-gray-500 font-medium text-lg">
-                  Registration opens on {formatDate(event.regisStart)}
-                </div>
-              ) : new Date() > new Date(event.regisEnd) ? (
-                <div className="flex items-center justify-center gap-2 text-gray-500 font-medium text-lg">
-                  Registration closed
-                </div>
-              ) : (
-                <button 
-                  onClick={handleRegister}
-                  className="flex items-center justify-center gap-2 text-white font-bold text-lg hover:opacity-95 transition-opacity active:scale-95 duration-200 w-50.25 h-14 rounded-2xl shadow-[0px_4px_4px_rgba(0,0,0,0.25)]"
-                  style={{
-                    background: 'linear-gradient(90deg, #20D4A4 0%, #1F7CAE 100%)'
-                  }}
-                >
-                  Register
-                  <ArrowRight className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
+        {action && <div className="mt-5">{action}</div>}
       </div>
-
     </div>
   );
-};
+}
 
-export default EventDetail;
+export default function EventDetail() {
+  const { id = "" } = useParams();
+  const { data: event, error, refetch } = useEvent(id);
+  if (error instanceof ApiError && error.status === 404) return <NotFound />;
+  if (!event) return error ? <LoadError error={error} onRetry={() => void refetch()} /> : <Loading label="Loading the event" />;
+
+  return (
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-16 sm:px-6">
+      <title>{`${event.title} | ModTap`}</title>
+      <BackLink />
+      <div className="mt-2 grid gap-x-12 gap-y-6 lg:grid-cols-[1fr_22rem] lg:grid-rows-[auto_auto_1fr]">
+        <div className="min-w-0 lg:row-start-2">
+          <h1 className="text-4xl leading-tight wrap-anywhere sm:text-5xl">{event.title}</h1>
+          <div className="mt-5 space-y-2 text-lg">
+            <Fact icon={CalendarDays}>{formatDateRange(event.startDate, event.endDate, fullDate)}</Fact>
+            <Fact icon={Clock}>{formatTime(event.startTime)} to {formatTime(event.endTime)}</Fact>
+            <Fact icon={MapPin}>{event.location || "Place to be announced"}</Fact>
+          </div>
+        </div>
+        <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <StatusPanel event={event} />
+        </div>
+        {event.image && <EventImage src={event.image} date={event.startDate} eager className="h-48 rounded-3xl sm:h-80 lg:col-start-1 lg:row-start-1" />}
+        <div className="min-w-0 max-w-2xl space-y-8 text-lg lg:row-start-3">
+          {event.description && (
+            <section>
+              <h2 className="mb-2 text-2xl">About this event</h2>
+              <p className="leading-relaxed whitespace-pre-line wrap-anywhere">{event.description}</p>
+            </section>
+          )}
+          {event.contact && (
+            <section>
+              <h2 className="mb-2 text-2xl">Questions?</h2>
+              <p className="wrap-anywhere">Ask the organiser: <Contact value={event.contact} /></p>
+            </section>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

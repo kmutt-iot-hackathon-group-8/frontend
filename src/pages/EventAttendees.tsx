@@ -1,282 +1,168 @@
-import { useState, useEffect } from "react";
-import { Plus, ArrowLeft } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
-import EventCard from '../components/EventCard';
-import SearchAndFilter from "../components/SearchAndFilter";
-import AttendeeCard from "../components/AttendeeCard";
-import AddMemberModal from "../components/AddMemberModal";
-import { Mosaic } from 'react-loading-indicators';
-import type { Event } from '../components/EventCard';
+import { useMutation } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import BackLink from "../components/BackLink";
+import DeleteEventDialog from "../components/DeleteEventDialog";
+import Dialog, { ConfirmDialog } from "../components/Dialog";
+import { NotFound } from "../components/ErrorPage";
+import EventBoxes from "../components/EventBoxes";
+import Field, { FormMessage, inputStyle } from "../components/Field";
+import Mod from "../components/Mod";
+import { Loading, LoadError, Notice } from "../components/States";
+import StatusSelect from "../components/StatusSelect";
+import { api, ApiError, type Attendee, type AttendeeStatus, type EventInfo } from "../lib/api";
+import { formatWhen } from "../lib/dates";
+import { queryClient, useAttendees, useEvent } from "../lib/queries";
+import { useSubmit } from "../lib/useSubmit";
 
-interface Attendee {
-  id: number;
-  name: string;
-  email: string;
-  status: "Present" | "Absent" | "No Status";
-  avatar: string;
-  initials: string;
-  bgColor: string;
+const STATUSES = ["registered", "present", "absent"] as const;
+
+function AddPerson({ eventId, onClose }: { eventId: number; onClose: () => void }) {
+  const { errors, message, pending, onSubmit } = useSubmit(async (values) => {
+    await api.post(`/events/${eventId}/attendees`, values);
+    void queryClient.invalidateQueries();
+    toast.success("Added to the list");
+    onClose();
+  });
+  return (
+    <Dialog label="Add a person" onClose={onClose}>
+      <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-6">
+        <h2 className="text-2xl">Add a person</h2>
+        <Field label="Their email" name="email" type="email" autoFocus autoComplete="off" hint="They need a ModTap account" error={errors.email} />
+        <FormMessage>{message}</FormMessage>
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={onClose} className="btn-quiet px-3">Cancel</button>
+          <button type="submit" disabled={pending} className="btn px-3">{pending ? "Adding..." : "Add"}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-
-const EventAttendees = () => {
-  const navigate = useNavigate();
-  const { id } = useParams<{ id: string }>();
-  const [attendees, setAttendees] = useState<Attendee[]>([]);
-  const [event, setEvent] = useState<Event | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterStatus, setFilterStatus] = useState("All Statuses");
-  const [activeDropdown, setActiveDropdown] = useState<number | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [formData, setFormData] = useState({ name: "", email: "" });
-
-  useEffect(() => {
-    const fetchEventAndAttendeesData = async () => {
-      if (!id) return;
-      
-      try {
-        // Fetch event data
-        const eventResponse = await fetch(`${BASE_URL}/api/v1/events/${id}`);
-        if (eventResponse.ok) {
-          const eventData = await eventResponse.json();
-          // Transform the API response to match Event interface
-          const transformedEvent: Event = {
-            eventid: eventData.eventid,
-            title: eventData.title,
-            eventstartdate: eventData.startDate,
-            eventenddate: eventData.endDate,
-            eventstarttime: eventData.startTime,
-            eventendtime: eventData.endTime,
-            image: eventData.image,
-            location: eventData.location,
-            attendeeCount: eventData.attendeeCount,
-            description: eventData.description,
-            regisstart: eventData.regisStart,
-            regisend: eventData.regisEnd,
-            contact: eventData.contact
-          };
-          setEvent(transformedEvent);
-        } else {
-          console.error('Failed to fetch event');
-        }
-
-        // Fetch attendees data
-        const attendeesResponse = await fetch(`${BASE_URL}/api/v1/events/${id}/attendees`);
-        if (attendeesResponse.ok) {
-          const attendeesData = await attendeesResponse.json();
-          // Transform API response to match Attendee interface
-          const transformedAttendees: Attendee[] = attendeesData.map((attendee: any, index: number) => {
-            const fullName = `${attendee.fname} ${attendee.lname}`;
-            const initials = fullName
-              .split(" ")
-              .map((n: string) => n[0])
-              .join("")
-              .toUpperCase()
-              .slice(0, 2);
-            
-            // Map status from API to component format
-            let status: "Present" | "Absent" | "No Status";
-            switch (attendee.status) {
-              case "present":
-                status = "Present";
-                break;
-              case "absent":
-                status = "Absent";
-                break;
-              default:
-                status = "No Status";
-            }
-
-            const colors = [
-              "bg-blue-400",
-              "bg-purple-400",
-              "bg-pink-400",
-              "bg-orange-400",
-              "bg-green-400",
-              "bg-red-400",
-            ];
-            const bgColor = colors[index % colors.length];
-
-            return {
-              id: attendee.uid,
-              name: fullName,
-              email: attendee.email,
-              status,
-              avatar: "",
-              initials,
-              bgColor,
-            };
-          });
-          setAttendees(transformedAttendees);
-        } else {
-          console.error('Failed to fetch attendees');
-        }
-      } catch (error) {
-        console.error('Error fetching data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchEventAndAttendeesData();
-  }, [id]);
-
-  const filteredAttendees = attendees.filter((attendee) => {
-    const matchesSearch =
-      attendee.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      attendee.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter =
-      filterStatus === "All Statuses" || attendee.status === filterStatus;
-    return matchesSearch && matchesFilter;
-  });
-
-  const handleStatusChange = (
-    id: number,
-    newStatus: "Present" | "Absent" | "No Status",
-  ) => {
-    setAttendees(
-      attendees.map((a) => (a.id === id ? { ...a, status: newStatus } : a)),
-    );
-    setActiveDropdown(null);
-  };
-
-  const handleDelete = (id: number) => {
-    setAttendees(attendees.filter((a) => a.id !== id));
-  };
-
-  const handleAddMember = () => {
-    if (formData.name.trim() && formData.email.trim()) {
-      const initials = formData.name
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-      const colors = [
-        "bg-blue-400",
-        "bg-purple-400",
-        "bg-pink-400",
-        "bg-orange-400",
-        "bg-green-400",
-        "bg-red-400",
-      ];
-      const bgColor = colors[attendees.length % colors.length];
-
-      const newAttendee: Attendee = {
-        id: Math.max(...attendees.map((a) => a.id), 0) + 1,
-        name: formData.name,
-        email: formData.email,
-        status: "No Status",
-        initials,
-        avatar: "",
-        bgColor,
-      };
-
-      setAttendees([...attendees, newAttendee]);
-      setFormData({ name: "", email: "" });
-      setShowAddModal(false);
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Present":
-        return "bg-[#2DBE8B] text-white";
-      case "Absent":
-        return "bg-[#E5484D] text-white";
-      case "No Status":
-      default:
-        return "bg-[#FFCC00] text-black";
-    }
-  };
-
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><Mosaic color={["#2dbe8b", "#422dbe", "#be2d60", "#a8be2d"]} /></div>;
-  }
-
-  if (!event) {
-    return <div className="min-h-screen flex items-center justify-center">Event not found</div>;
-  }
-
+function CheckedIn({ attendees, over }: { attendees: Attendee[]; over: boolean }) {
+  const present = attendees.filter((person) => person.status === "present").length;
   return (
-    <div className="min-h-screen bg-white font-montserrat">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 pb-20">
-        {/* Back Button */}
-        <button
-          onClick={() => navigate("/created-events")}
-          className="flex items-center gap-2 text-black hover:opacity-70 transition-opacity mb-8"
-        >
-          <ArrowLeft size={24} />
-          <span className="font-semibold text-2xl">Back</span>
-        </button>
-
-        {/* Event Header Component */}
-         <EventCard key={event.eventid} event={event} showActions={true} />
-
-        {/* Attendees Section */}
-        <div className="mb-8 mt-10">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-            <h3 className="text-2xl sm:text-3xl font-bold text-black">
-              {filteredAttendees.length} Attendees
-            </h3>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center justify-center gap-2 bg-[#10726F] text-white px-6 py-3 rounded-lg hover:opacity-90 transition-opacity font-semibold w-full sm:w-auto"
-            >
-              <Plus size={20} />
-              Add Member
-            </button>
-          </div>
-
-          {/* Search and Filter Component */}
-          <SearchAndFilter
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            filterStatus={filterStatus}
-            onFilterChange={setFilterStatus}
-            isFilterOpen={activeDropdown === 0}
-            onFilterToggle={() =>
-              setActiveDropdown(activeDropdown === 0 ? null : 0)
-            }
-          />
-
-          {/* Attendee Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-24">
-            {filteredAttendees.map((attendee) => (
-              <AttendeeCard
-                key={attendee.id}
-                attendee={attendee}
-                isDropdownOpen={activeDropdown === attendee.id}
-                onDropdownToggle={() =>
-                  setActiveDropdown(
-                    activeDropdown === attendee.id ? null : attendee.id,
-                  )
-                }
-                onStatusChange={(newStatus) =>
-                  handleStatusChange(attendee.id, newStatus)
-                }
-                onDelete={() => handleDelete(attendee.id)}
-                getStatusColor={getStatusColor}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Add Member Modal Component */}
-      <AddMemberModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        formData={formData}
-        onFormChange={(field, value) =>
-          setFormData({ ...formData, [field]: value })
-        }
-        onSubmit={handleAddMember}
-      />
+    <div className="flex items-end justify-between gap-4 overflow-hidden rounded-3xl border-2 border-line bg-mint pl-6 sm:pl-8">
+      <p role="status" className="self-center py-6 text-lg sm:text-xl">
+        <span className="block font-display leading-none"><span className="text-6xl sm:text-7xl">{present}</span> <span className="text-2xl whitespace-nowrap">checked in</span></span>
+        <span className="mt-3 block">{attendees.length === 0 ? "Nobody on the list yet" : `${attendees.length} on the list`}</span>
+      </p>
+      {/* A new check-in makes her jump. */}
+      <Mod key={present} mood={over ? "sleepy" : present > 0 ? "happy" : "waiting"} pose="wave" className="-mb-8 w-36 shrink-0 sm:mr-2 sm:w-40" />
     </div>
   );
-};
+}
 
-export default EventAttendees;
+function AttendeeList({ event, attendees }: { event: EventInfo; attendees: Attendee[] }) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<AttendeeStatus | "all">("all");
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Attendee | null>(null);
+
+  const change = useMutation({
+    mutationFn: ({ person, next }: { person: Attendee; next: AttendeeStatus }) => api.patch(`/events/${event.id}/attendees/${person.id}`, { status: next }),
+  });
+  const remove = useMutation({
+    mutationFn: (person: Attendee) => api.delete(`/events/${event.id}/attendees/${person.id}`),
+    onSuccess: (_result, person) => {
+      setRemoving(null);
+      toast.success(`${person.name} was removed`);
+      void queryClient.invalidateQueries();
+    },
+  });
+
+  const text = search.trim().toLowerCase();
+  const shown = attendees.filter(
+    (person) => (status === "all" || person.status === status) && (person.name.toLowerCase().includes(text) || person.email.toLowerCase().includes(text)),
+  );
+
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl">People</h2>
+        <button type="button" onClick={() => setAdding(true)} className="btn-quiet"><Plus className="size-5" aria-hidden="true" /> Add a person</button>
+      </div>
+      {attendees.length > 0 && (
+        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem]">
+          <input type="search" aria-label="Search people" placeholder="Search by name or email" value={search} onChange={(event) => setSearch(event.target.value)} className={inputStyle} />
+          <StatusSelect<AttendeeStatus | "all"> label="Show" options={["all", ...STATUSES]} value={status} onChange={setStatus} />
+        </div>
+      )}
+      {shown.length > 0 ? (
+        <ul className="panel divide-y-2 divide-edge">
+          {shown.map((person) => {
+            const busy = change.isPending && change.variables.person.id === person.id;
+            return (
+              <li key={person.id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 py-3 pr-2 pl-5 sm:grid-cols-[1fr_11rem_auto]">
+                <div className="min-w-0">
+                  <h3 className="text-lg leading-snug wrap-anywhere">{person.name}</h3>
+                  <p className="wrap-anywhere text-soft">{person.email}</p>
+                </div>
+                <StatusSelect
+                  label={`Status of ${person.name}`}
+                  options={STATUSES}
+                  value={busy ? change.variables.next : person.status}
+                  disabled={busy}
+                  onChange={(next) => change.mutate({ person, next })}
+                  className="max-sm:row-start-2 max-sm:w-44"
+                />
+                <button type="button" aria-label={`Remove ${person.name}`} onClick={() => setRemoving(person)} className="flex size-12 items-center justify-center rounded-full text-soft hover:bg-rose hover:text-danger">
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Notice mood={attendees.length > 0 ? "dizzy" : "curious"}><p>{attendees.length > 0 ? "Nobody matches that." : "Nobody has registered yet. People who tap at the door show up here too."}</p></Notice>
+      )}
+      {adding && <AddPerson eventId={event.id} onClose={() => setAdding(false)} />}
+      {removing && (
+        <ConfirmDialog title="Remove this person?" action={remove.isPending ? "Removing..." : "Remove"} pending={remove.isPending} onConfirm={() => remove.mutate(removing)} onClose={() => setRemoving(null)}>
+          {removing.name} will be taken off the list for this event.
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+export default function EventAttendees() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
+  const { data: event, error, refetch } = useEvent(id);
+  const people = useAttendees(id);
+  if (event && !event.isOwner) return <NotFound />;
+  if (error instanceof ApiError && error.status === 404) return <NotFound />;
+  const problem = error ?? people.error;
+  if (!event || !people.data) {
+    return problem ? <LoadError error={problem} onRetry={() => { void refetch(); void people.refetch(); }} /> : <Loading label="Loading attendees" />;
+  }
+  return (
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-16 sm:px-6">
+      <title>{`Attendees of ${event.title} | ModTap`}</title>
+      <BackLink fallback="/created-events" />
+      <div className="mt-2 mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight wrap-anywhere sm:text-4xl">{event.title}</h1>
+          <p className="mt-2 text-lg wrap-anywhere">{formatWhen(event)}{event.location && `, ${event.location}`}</p>
+          <Link to={`/event/${event.id}`} className="link mt-1 inline-flex min-h-11 items-center">Open the event page</Link>
+        </div>
+        <div className="flex gap-3">
+          <Link to={`/event/${event.id}/edit`} aria-label={`Edit ${event.title}`} className="btn-quiet px-5"><Pencil className="size-5" aria-hidden="true" /> Edit</Link>
+          <button type="button" aria-label={`Delete ${event.title}`} onClick={() => setDeleting(true)} className="btn-quiet border-danger px-5 text-danger hover:bg-rose"><Trash2 className="size-5" aria-hidden="true" /> Delete</button>
+        </div>
+      </div>
+      <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[1fr_24rem]">
+        <div className="space-y-6 lg:order-2">
+          <CheckedIn attendees={people.data} over={event.status === "ended"} />
+          <EventBoxes event={event} />
+        </div>
+        <AttendeeList event={event} attendees={people.data} />
+      </div>
+      {deleting && <DeleteEventDialog event={event} onClose={() => setDeleting(false)} onDeleted={() => void navigate("/created-events", { replace: true })} />}
+    </main>
+  );
+}

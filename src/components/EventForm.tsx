@@ -1,0 +1,155 @@
+import { CalendarDays, Clock, ImagePlus } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { useBeforeUnload, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { api, type EventInfo } from "../lib/api";
+import { today } from "../lib/dates";
+import { queryClient } from "../lib/queries";
+import { shrinkPicture } from "../lib/shrinkPicture";
+import { useSubmit } from "../lib/useSubmit";
+import { ConfirmDialog } from "./Dialog";
+import EventImage from "./EventImage";
+import Field, { FormMessage, TextArea } from "./Field";
+
+function PicturePicker({ current, onPick }: { current: string | null; onPick: (file: Promise<File> | null) => void }) {
+  const id = useId();
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const shown = preview ?? current;
+
+  function pick(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    const small = shrinkPicture(file);
+    // Handed over before it's ready, so saving right away waits for it.
+    onPick(small);
+    small.then(
+      (ready) => setPreview(URL.createObjectURL(ready)),
+      (problem: Error) => {
+        setError(problem.message);
+        onPick(null);
+      },
+    );
+  }
+
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => { event.preventDefault(); pick(event.dataTransfer.files[0]); }}
+        className={`relative flex aspect-4/3 w-full cursor-pointer items-center justify-center overflow-hidden rounded-3xl border-2 border-line bg-cream transition-colors hover:bg-mint has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-teal ${shown ? "" : "border-dashed"}`}
+      >
+        {shown && <EventImage src={shown} eager className="absolute! inset-0" />}
+        <span className={`btn-quiet ${shown ? "absolute right-4 bottom-4" : ""}`}>
+          <ImagePlus className="size-5" aria-hidden="true" />
+          {shown ? "Change picture" : "Add a picture"}
+        </span>
+        <input
+          id={id}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ""; }}
+        />
+      </label>
+      <p role="alert" className="mt-2 font-semibold text-danger empty:hidden">{error}</p>
+    </div>
+  );
+}
+
+export default function EventForm({ event }: { event?: EventInfo }) {
+  const navigate = useNavigate();
+  // Set when the form was opened while setting up a box.
+  const setup = useSearchParams()[0].get("setup");
+  const [picture, setPicture] = useState<Promise<File> | null>(null);
+  const [changed, setChanged] = useState(false);
+  const [done, setDone] = useState<number | null>(null);
+  const leaving = useBlocker(changed && done === null);
+  useBeforeUnload((unload) => { if (changed && done === null) unload.preventDefault(); });
+
+  const { errors, message, pending, onSubmit } = useSubmit(async (values) => {
+    const { event: result } = event
+      ? await api.put<{ event: EventInfo }>(`/events/${event.id}`, values)
+      : await api.post<{ event: EventInfo }>("/events", values);
+    let pictureProblem = "";
+    if (picture) {
+      try {
+        await api.put(`/events/${result.id}/image`, await picture);
+      } catch (error) {
+        pictureProblem = error instanceof Error ? error.message : "Please try again.";
+      }
+    }
+    await queryClient.invalidateQueries();
+    if (pictureProblem) toast.error(`The event is saved, but the picture isn't. ${pictureProblem}`, { duration: 10_000 });
+    else toast.success(event ? "Changes saved" : "Event created");
+    setDone(result.id);
+  });
+
+  // Leaves only once the page knows it's saved, so the question about unsaved changes stays closed.
+  useEffect(() => {
+    if (done !== null) void navigate(setup ? `/setup/${encodeURIComponent(setup)}` : `/event/${done}/attendees`, { replace: true });
+  }, [done, navigate, setup]);
+
+  // Fills the matching end date when a start date is picked first.
+  function follow(form: HTMLFormElement, from: string, to: string) {
+    const [source, target] = [from, to].map((name) => form.elements.namedItem(name) as HTMLInputElement);
+    if (source.value && (!target.value || target.value < source.value)) target.value = source.value;
+    target.min = source.value;
+  }
+
+  const date = { type: "date", icon: CalendarDays } as const;
+  const time = { type: "time", icon: Clock } as const;
+  return (
+    <form
+      noValidate
+      onSubmit={(submit) => void onSubmit(submit)}
+      onChange={(change) => {
+        setChanged(true);
+        const name = (change.target as HTMLInputElement).name;
+        if (name === "startDate") {
+          follow(change.currentTarget, "startDate", "endDate");
+          follow(change.currentTarget, "startDate", "registrationCloses");
+        }
+        if (name === "registrationOpens") follow(change.currentTarget, "registrationOpens", "registrationCloses");
+      }}
+    >
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
+        <PicturePicker current={event?.image ?? null} onPick={(file) => { setPicture(file); setChanged(true); }} />
+        <div className="space-y-6">
+          <Field label="Title" name="title" placeholder="Event name" maxLength={120} defaultValue={event?.title} error={errors.title} />
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+            <Field {...date} label="Start date" name="startDate" defaultValue={event?.startDate} error={errors.startDate} />
+            <Field {...date} label="End date" name="endDate" defaultValue={event?.endDate} error={errors.endDate} />
+            <Field {...time} label="Start time" name="startTime" defaultValue={event?.startTime ?? "09:00"} error={errors.startTime} />
+            <Field {...time} label="End time" name="endTime" defaultValue={event?.endTime ?? "17:00"} error={errors.endTime} />
+          </div>
+          <h2 className="pt-2 text-xl">Registration</h2>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+            <Field {...date} label="Opens" name="registrationOpens" defaultValue={event?.registrationOpens ?? today()} error={errors.registrationOpens} />
+            <Field {...date} label="Closes" name="registrationCloses" defaultValue={event?.registrationCloses} error={errors.registrationCloses} />
+          </div>
+        </div>
+      </div>
+      <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:gap-12">
+        <TextArea label="About the event" name="description" placeholder="What happens, and what should people bring?" maxLength={5000} defaultValue={event?.description} error={errors.description} className="h-52" />
+        <div className="space-y-6">
+          <Field label="Contact" name="contact" placeholder="Email or phone number" maxLength={200} defaultValue={event?.contact} error={errors.contact} />
+          <Field label="Location" name="location" placeholder="Where is it?" maxLength={200} defaultValue={event?.location} error={errors.location} />
+        </div>
+      </div>
+      <div className="mt-10 flex flex-col items-center justify-end gap-4 sm:flex-row">
+        <FormMessage>{message || (Object.keys(errors).length > 0 ? "Please check the highlighted fields." : "")}</FormMessage>
+        <button type="submit" disabled={pending} className="btn w-full px-10 sm:w-auto">
+          {event ? (pending ? "Saving..." : "Save changes") : pending ? "Creating..." : "Create event"}
+        </button>
+      </div>
+      {leaving.state === "blocked" && (
+        <ConfirmDialog title="Leave without saving?" action="Leave" pending={false} onConfirm={() => leaving.proceed()} onClose={() => leaving.reset()}>
+          What you changed on this page will be lost.
+        </ConfirmDialog>
+      )}
+    </form>
+  );
+}

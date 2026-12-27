@@ -1,91 +1,104 @@
-import { useState } from 'react';
-import { Search, User, LogOut } from 'lucide-react';
-import profileIcon from '../assets/icons/profile.webp';
-import createdEventIcon from '../assets/icons/createdEvent.webp';
-import attEventIcon from '../assets/icons/attEvent.webp';
-import { useNavigate } from 'react-router-dom';
+import { CalendarDays, CircleUserRound, Search, Ticket, type LucideIcon } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import head from "../assets/mod-head.webp";
+import type { User } from "../lib/api";
+import { useUser } from "../lib/queries";
+import HostIcon from "./HostIcon";
 
-const NavBar = () => {
-    const [isProfileOpen, setIsProfileOpen] = useState(false);
+export function Logo() {
+  return (
+    <Link to="/" className="flex items-center gap-2 rounded-full font-display text-2xl">
+      <img src={head} alt="" width={48} height={48} className="size-11 rounded-full border-2 border-line bg-mint sm:size-12" />
+      ModTap
+    </Link>
+  );
+}
 
+function SearchForm({ className, autoFocus = false }: { className: string; autoFocus?: boolean }) {
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-    return (
-        <nav className="w-full flex items-center justify-between px-6 py-4 md:px-16 md:pt-10 md:pb-6 bg-white">
-            <div className="flex items-center">
-                <span 
-                    className="font-montserrat font-bold text-2xl md:text-4xl md:-ml-5 md:mr-5 lg:ml-6 text-black cursor-pointer hover:opacity-80 transition-opacity"
-                    onClick={() => navigate('/')}
-                >
-                    ModTap
-                </span>
-            </div>
+  const query = params.get("q") ?? "";
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = String(new FormData(event.currentTarget).get("q")).trim();
+    void navigate(text ? `/?q=${encodeURIComponent(text)}` : "/");
+  }
+  return (
+    <form role="search" onSubmit={search} className={`relative ${className}`}>
+      <input
+        key={query}
+        name="q"
+        type="search"
+        aria-label="Search events by name or place"
+        placeholder="Search events"
+        defaultValue={query}
+        autoFocus={autoFocus}
+        enterKeyHint="search"
+        className="h-12 w-full rounded-full border-2 border-line bg-white pr-13 pl-5 placeholder:text-soft"
+      />
+      <button type="submit" aria-label="Search" className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-full text-teal">
+        <Search className="size-5" strokeWidth={2.5} aria-hidden="true" />
+      </button>
+    </form>
+  );
+}
 
-            <div className="flex items-center gap-4 md:gap-8 mr-0">
-                <div className="relative hidden md:block w-95.5 h-16">
-                    <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                        <Search className="w-8 h-8 ml-1" strokeWidth={3} />
-                    </div>
-                    <input
-                        type="text"
-                        placeholder="Search an Event"
-                        className="w-full h-full pl-17 pr-4 border-4 border-black rounded-2xl font-montserrat font-bold text-lg placeholder-[#B2B0B0] focus:outline-none focus:ring-0"
-                    />
-                </div>
+const pagesFor = (user: User): { to: string; name: string; Icon: LucideIcon | typeof HostIcon }[] => [
+  { to: "/", name: "Events", Icon: CalendarDays },
+  { to: "/registered-events", name: "Going", Icon: Ticket },
+  { to: "/created-events", name: "Hosting", Icon: HostIcon },
+  { to: "/profile", name: user.firstName, Icon: CircleUserRound },
+];
 
-                <button className="md:hidden p-2">
-                    <Search className="w-6 h-6 text-black" strokeWidth={2.5} />
-                </button>
-
-                <div 
-                    className="relative"
-                    onMouseEnter={() => setIsProfileOpen(true)}
-                    onMouseLeave={() => setIsProfileOpen(false)}
-                >
-                    <button 
-                        className="w-12 h-12 md:w-24 md:h-24 rounded-full flex items-center justify-center border-none cursor-pointer hover:opacity-90 transition-opacity"
-                        style={{ background: 'linear-gradient(90deg, #AFEEDD 0%, #6CB2D7 100%)' }}
-                    >
-                         <User className="w-6 h-6 md:w-15 md:h-15" strokeWidth={2.5} stroke="#10726F" />
-                    </button>
-
-                    {isProfileOpen && (
-                        <div className="absolute right-0 -mt-3 w-52 flex flex-col z-50 font-montserrat" style={{ filter: 'drop-shadow(0px 4px 4px rgba(0, 0, 0, 0.25))' }}>
-                            <button onClick={() => navigate('/profile')} className="flex items-center gap-3 pl-6 pr-4 h-11.75 bg-[#F4F7F8] rounded-t-md hover:bg-[#A8BFC6] transition-colors cursor-pointer">
-                                <div  className="w-6 h-6 flex items-center justify-center shrink-0">
-                                    <img src={profileIcon} alt="Profile" className="max-w-full max-h-full object-contain" />
-                                </div>
-                                <span className="font-bold text-[14px] leading-4.25 text-[#1E1E1E]">View Profile</span>
-                            </button>
-
-                            <button onClick={() => navigate('/created-events')} className="flex items-center gap-3 pl-6 pr-4 h-11.75 bg-[#F4F7F8] hover:bg-[#A8BFC6] transition-colors cursor-pointer">
-                                <div className="w-6 h-6 flex items-center justify-center shrink-0">
-                                    <img src={createdEventIcon} alt="Created Events" className="max-w-full max-h-full object-contain" />
-                                </div>
-                                <span className="font-bold text-[14px] leading-4.25 text-[#1E1E1E]">Created Events</span>
-                            </button>
-                            
-                            <button onClick={() => navigate('/registered-events')} className="flex items-center gap-3 pl-6  pr-4 h-11.5 bg-[#F4F7F8] hover:bg-[#A8BFC6] transition-colors cursor-pointer">
-                                <div className="w-6 h-6 flex items-center justify-center shrink-0">
-                                    <img src={attEventIcon} alt="Registered Events" className="max-w-full max-h-full object-contain" />
-                                </div>
-                                <span className="font-bold text-[14px] leading-4.25 text-[#1E1E1E]">Registered Events</span>
-                            </button>
-
-                            <button onClick={() => {
-                                localStorage.removeItem('user');
-                                navigate('/login');
-                            }} className="flex items-center gap-3 pl-6 pr-4 h-11.5 bg-[#F4F7F8] rounded-b-md hover:bg-[#A8BFC6] transition-colors cursor-pointer">
-                                <div className="w-6 h-6 flex items-center justify-center shrink-0">
-                                    <LogOut className="w-full h-full text-black" strokeWidth={2} />
-                                </div>
-                                <span className="font-bold text-[14px] leading-4.25 text-[#1E1E1E]">Logout</span>
-                            </button>
-                        </div>
-                    )}
-                </div>
-            </div>
+export default function NavBar() {
+  const { data: user } = useUser();
+  const location = useLocation();
+  const [searchOpenAt, setSearchOpenAt] = useState<string | null>(null);
+  const searchOpen = searchOpenAt === location.key;
+  return (
+    <>
+      <header className="hood-edge sticky top-0 z-40 mb-2.5 bg-coral">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:h-18 sm:px-6">
+          <Logo />
+          <SearchForm className="ml-auto hidden w-64 md:block lg:w-80" />
+          <button
+            type="button"
+            aria-label="Search"
+            aria-expanded={searchOpen}
+            onClick={() => setSearchOpenAt(searchOpen ? null : location.key)}
+            className="ml-auto flex size-12 items-center justify-center rounded-full md:hidden"
+          >
+            <Search className="size-6" strokeWidth={2.5} aria-hidden="true" />
+          </button>
+          {user && (
+            <nav aria-label="Main" className="hidden md:flex">
+              {pagesFor(user).map(({ to, name }) => (
+                <NavLink key={to} to={to} end className="flex min-h-12 max-w-36 items-center rounded-full px-4 font-display text-lg hover:bg-white/40 aria-[current=page]:bg-white">
+                  <span className="truncate">{name}</span>
+                </NavLink>
+              ))}
+            </nav>
+          )}
+          {user === null && (
+            <nav aria-label="Main" className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <Link to="/login" className="flex min-h-12 items-center rounded-full px-3 font-display hover:bg-white/40 sm:px-4 sm:text-lg">Log in</Link>
+              <Link to="/register" className="btn hidden sm:inline-flex">Sign up</Link>
+            </nav>
+          )}
+        </div>
+        {searchOpen && <SearchForm autoFocus className="mx-4 pb-3 md:hidden" />}
+      </header>
+      {user && (
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+          {pagesFor(user).map(({ to, name, Icon }) => (
+            <NavLink key={to} to={to} end className="flex min-h-15 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold text-soft aria-[current=page]:text-teal">
+              <Icon className="size-6" aria-hidden="true" />
+              <span className="max-w-full truncate">{name}</span>
+            </NavLink>
+          ))}
         </nav>
-    );
-};
-
-export default NavBar;
+      )}
+    </>
+  );
+}

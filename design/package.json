@@ -1,0 +1,7 @@
+{
+  "name": "mod-drawing",
+  "private": true,
+  "type": "module",
+  "scripts": { "box": "node film.mjs && python3 pack.py", "share": "node share.mjs" },
+  "dependencies": { "playwright-core": "^1.66.1" }
+}
