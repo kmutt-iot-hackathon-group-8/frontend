@@ -7,11 +7,11 @@ export function toDateText(date: Date) {
 
 export const today = () => toDateText(new Date());
 
-const timeText = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+export const formatTime24 = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
 export function newEventTimes(from = new Date()) {
   const end = new Date(from.getTime() + 3 * 3_600_000);
-  return { startDate: toDateText(from), startTime: timeText(from), endDate: toDateText(end), endTime: timeText(end) };
+  return { startDate: toDateText(from), startTime: formatTime24(from), endDate: toDateText(end), endTime: formatTime24(end) };
 }
 
 type Moment = { date: string; time: string };
@@ -23,6 +23,23 @@ export function moveEnd(before: Moment, after: Moment, end: Moment): Moment {
   const [date, time] = new Date(old + to - from).toISOString().split("T");
   return { date, time: time.slice(0, 5) };
 }
+
+type Times = Pick<Schedule, "startDate" | "startTime" | "endDate" | "endTime">;
+
+// For a copy of an event: the same time of day, on the first day where that's still ahead.
+export function copiedTimes({ startDate, startTime, endDate, endTime }: Times, from = new Date()): Times {
+  const day = new Date(from);
+  if (formatTime24(from) >= startTime) day.setDate(day.getDate() + 1);
+  const start = { date: toDateText(day), time: startTime };
+  const end = moveEnd({ date: startDate, time: startTime }, start, { date: endDate, time: endTime });
+  return { startDate: start.date, startTime, endDate: end.date, endTime: end.time };
+}
+
+export const formatMoment = (moment: string) => {
+  const at = new Date(moment);
+  const time = formatTime(formatTime24(at));
+  return toDateText(at) === today() ? time : `${formatDate(toDateText(at), { month: "short", day: "numeric" })}, ${time}`;
+};
 
 export function formatDate(date: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) {
   return new Date(`${date}T00:00`).toLocaleDateString("en-US", options);

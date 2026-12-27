@@ -14,6 +14,7 @@ const toast = {
   description: "!text-soft",
   success: "!bg-mint",
   error: "!bg-rose",
+  actionButton: "!-my-2 !h-11 !rounded-full !bg-teal !px-5 !font-sans !text-base !font-semibold !text-white",
 };
 
 export function Root() {

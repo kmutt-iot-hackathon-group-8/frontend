@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { loginProblem, withoutProblem } from "../lib/paths";
-import { useHasGoogle, useLogins } from "../lib/queries";
+import { useLogins, useOptions } from "../lib/queries";
 
 function GoogleLogo() {
   return (
@@ -32,17 +32,18 @@ export default function GoogleLogin({ page, next }: { page: "/login" | "/registe
   const back = withoutProblem(params);
   // With a card waiting, the sign-up page is where it gets linked.
   const google = useGoogle("/auth/sign-in/social", back.has("claim") ? `/register?${back}` : next, `${page}?${back}`);
-  const isShown = useHasGoogle();
+  const { google: isShown } = useOptions();
   return (
     <>
       <Problem code={params.get("error")} />
-      {isShown && (
-        <>
+      {isShown !== false && (
+        // Its place is kept while the server is asked, so the form under it doesn't jump.
+        <div className={isShown ? "" : "invisible"}>
           <button type="button" disabled={google.isPending} onClick={() => google.mutate()} className="btn-quiet w-full border-line text-ink">
             <GoogleLogo /> Continue with Google
           </button>
           <p className="my-6 flex items-center gap-4 before:h-0.5 before:flex-1 before:bg-edge after:h-0.5 after:flex-1 after:bg-edge">or with your email</p>
-        </>
+        </div>
       )}
     </>
   );
@@ -52,7 +53,8 @@ export function GoogleConnection() {
   const [params] = useSearchParams();
   const { data } = useLogins();
   const connect = useGoogle("/auth/link-social", "/profile", "/profile");
-  if (!useHasGoogle() || !data) return null;
+  const { google } = useOptions();
+  if (!google || !data) return null;
   return (
     <section aria-labelledby="google">
       <h2 id="google" className="mb-4 text-2xl">Google</h2>

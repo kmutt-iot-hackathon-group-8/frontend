@@ -7,6 +7,7 @@ import Field, { FormMessage } from "../components/Field";
 import { GoogleConnection } from "../components/GoogleLogin";
 import YourBoxes from "../components/YourBoxes";
 import YourCards from "../components/YourCards";
+import YourData, { ConfirmNotice } from "../components/YourData";
 import { api, type User } from "../lib/api";
 import { queryClient, useLogins, useLogout, useUser } from "../lib/queries";
 import { useDialog } from "../lib/useDialog";
@@ -62,6 +63,7 @@ export default function Profile() {
   if (!user) return null;
   return (
     <Page title="Your account" aside={<button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="btn-quiet px-5">Log out</button>}>
+      <ConfirmNotice user={user} />
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[22rem_1fr]">
         <div className="space-y-12">
           <YourCards user={user} />
@@ -71,6 +73,7 @@ export default function Profile() {
           <AccountForm user={user} />
           <GoogleConnection />
           <YourBoxes />
+          <YourData user={user} />
         </div>
       </div>
     </Page>

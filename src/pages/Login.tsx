@@ -1,11 +1,12 @@
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import type { MouseEvent } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import AccountPage, { OtherWay } from "../components/AccountPage";
 import ClaimNotice from "../components/ClaimNotice";
 import Field, { FormMessage } from "../components/Field";
 import GoogleLogin from "../components/GoogleLogin";
 import { api, type Claimed, type User } from "../lib/api";
 import { safeNext, withoutProblem } from "../lib/paths";
-import { queryClient, useUser } from "../lib/queries";
+import { queryClient, useOptions, useUser } from "../lib/queries";
 import { refreshAll, useAfterClaim, useClaim } from "../lib/useClaim";
 import { useSubmit } from "../lib/useSubmit";
 
@@ -26,6 +27,14 @@ export default function Login() {
     else await navigate(next, { replace: true });
   });
 
+  const { mail } = useOptions();
+  // The email that's already typed goes along.
+  function keepEmail(click: MouseEvent<HTMLAnchorElement>) {
+    click.preventDefault();
+    const field = click.currentTarget.closest("form")?.elements.namedItem("email");
+    void navigate("/forgot-password", { state: { email: field instanceof HTMLInputElement ? field.value : "" } });
+  }
+
   if (user && !pending) return <Navigate to={token ? `/register?${rest}` : next} replace />;
 
   return (
@@ -36,7 +45,10 @@ export default function Login() {
       <GoogleLogin page="/login" next={next} />
       <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-5">
         <Field label="Email" name="email" type="email" autoComplete="email" error={errors.email} />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" error={errors.password} />
+        <div>
+          <Field label="Password" name="password" type="password" autoComplete="current-password" error={errors.password} />
+          {mail && <Link to="/forgot-password" onClick={keepEmail} className="link mt-1 inline-flex min-h-11 items-center">Forgot your password?</Link>}
+        </div>
         <FormMessage>{message}</FormMessage>
         <button type="submit" disabled={pending} className="btn w-full">{pending ? "Logging in..." : "Log in"}</button>
       </form>

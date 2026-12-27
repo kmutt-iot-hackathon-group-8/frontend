@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type EventInfo } from "../lib/api";
-import { moveEnd, newEventTimes, today } from "../lib/dates";
+import { copiedTimes, moveEnd, newEventTimes, today } from "../lib/dates";
 import { queryClient } from "../lib/queries";
 import { shrinkPicture } from "../lib/shrinkPicture";
 import { putBoxOnEvent } from "../lib/useBoxCodes";
@@ -59,7 +59,17 @@ function PicturePicker({ current, onPick }: { current: string | null; onPick: (f
   );
 }
 
-export default function EventForm({ event }: { event?: EventInfo }) {
+async function pictureOf({ id, image }: EventInfo) {
+  if (!image) return null;
+  const response = await fetch(image);
+  if (!response.ok) throw new Error("Please add it again.");
+  const picture = await response.blob();
+  return new File([picture], `event-${id}`, { type: picture.type });
+}
+
+// `event` is the one being changed, `copyOf` one to start a new event from.
+export default function EventForm({ event, copyOf }: { event?: EventInfo; copyOf?: EventInfo }) {
+  const filled = event ?? copyOf;
   const navigate = useNavigate();
   // Set when a box waits for this event.
   const setup = useSearchParams()[0].get("setup");
@@ -74,9 +84,10 @@ export default function EventForm({ event }: { event?: EventInfo }) {
       ? await api.put<{ event: EventInfo }>(`/events/${event.id}`, values)
       : await api.post<{ event: EventInfo }>("/events", values);
     let pictureProblem = "";
-    if (picture) {
+    if (picture || copyOf?.image) {
       try {
-        await api.put(`/events/${result.id}/image`, await picture);
+        const file = picture ? await picture : copyOf && (await pictureOf(copyOf));
+        if (file) await api.put(`/events/${result.id}/image`, file);
       } catch (error) {
         pictureProblem = error instanceof Error ? error.message : "Please try again.";
       }
@@ -102,7 +113,7 @@ export default function EventForm({ event }: { event?: EventInfo }) {
     if (done !== null) void navigate(`/event/${done}/attendees`, { replace: true });
   }, [done, navigate]);
 
-  const [times] = useState(() => event ?? newEventTimes());
+  const [times] = useState(() => event ?? (copyOf ? copiedTimes(copyOf) : newEventTimes()));
   const start = useRef({ date: times.startDate, time: times.startTime });
   const lastDay = useRef(times.endDate);
 
@@ -139,9 +150,9 @@ export default function EventForm({ event }: { event?: EventInfo }) {
       }}
     >
       <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
-        <PicturePicker current={event?.image ?? null} onPick={(file) => { setPicture(file); setChanged(true); }} />
+        <PicturePicker current={filled?.image ?? null} onPick={(file) => { setPicture(file); setChanged(true); }} />
         <div className="space-y-6">
-          <Field label="Title" name="title" placeholder="Event name" maxLength={120} defaultValue={event?.title} error={errors.title} />
+          <Field label="Title" name="title" placeholder="Event name" maxLength={120} defaultValue={filled?.title} error={errors.title} />
           <div className="grid grid-cols-2 gap-x-3 gap-y-5">
             <Field {...date} label="Start date" name="startDate" defaultValue={times.startDate} error={errors.startDate} />
             <Field {...date} label="End date" name="endDate" defaultValue={times.endDate} error={errors.endDate} />
@@ -153,13 +164,14 @@ export default function EventForm({ event }: { event?: EventInfo }) {
             <Field {...date} label="Opens" name="registrationOpens" defaultValue={event?.registrationOpens ?? today()} error={errors.registrationOpens} />
             <Field {...date} label="Closes" name="registrationCloses" defaultValue={event?.registrationCloses ?? times.endDate} error={errors.registrationCloses} />
           </div>
+          <Field label="Places" name="places" type="number" inputMode="numeric" min={1} placeholder="No limit" hint="People can still check in at the door when it's full" defaultValue={filled?.places ?? ""} error={errors.places} />
         </div>
       </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <TextArea label="About the event" name="description" placeholder="What happens, and what should people bring?" maxLength={5000} defaultValue={event?.description} error={errors.description} className="h-52" />
+        <TextArea label="About the event" name="description" placeholder="What happens, and what should people bring?" maxLength={5000} defaultValue={filled?.description} error={errors.description} className="h-52" />
         <div className="space-y-6">
-          <Field label="Contact" name="contact" placeholder="Email or phone number" maxLength={200} defaultValue={event?.contact} error={errors.contact} />
-          <Field label="Location" name="location" placeholder="Where is it?" maxLength={200} defaultValue={event?.location} error={errors.location} />
+          <Field label="Contact" name="contact" placeholder="Email or phone number" maxLength={200} defaultValue={filled?.contact} error={errors.contact} />
+          <Field label="Location" name="location" placeholder="Where is it?" maxLength={200} defaultValue={filled?.location} error={errors.location} />
         </div>
       </div>
       <div className="mt-10 flex flex-col items-center justify-end gap-4 sm:flex-row">

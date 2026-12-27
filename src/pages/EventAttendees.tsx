@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Copy, Download, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -13,11 +13,22 @@ import Mod from "../components/Mod";
 import { Loading, LoadError, Notice } from "../components/States";
 import StatusSelect from "../components/StatusSelect";
 import { api, ApiError, type Attendee, type AttendeeStatus, type EventInfo } from "../lib/api";
-import { formatWhen } from "../lib/dates";
+import { attendeeCsv } from "../lib/csv";
+import { formatMoment, formatWhen } from "../lib/dates";
 import { queryClient, useAttendees, useEvent } from "../lib/queries";
 import { useSubmit } from "../lib/useSubmit";
 
 const STATUSES = ["registered", "present", "absent"] as const;
+
+function download({ title }: EventInfo, attendees: Attendee[]) {
+  const url = URL.createObjectURL(new Blob([attendeeCsv(attendees)], { type: "text/csv" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${title.replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "event"}-attendees.csv`;
+  link.click();
+  // Some phones only start reading the file a moment later.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 function AddPerson({ eventId, onClose }: { eventId: number; onClose: () => void }) {
   const { errors, message, pending, onSubmit } = useSubmit(async (values) => {
@@ -82,7 +93,10 @@ function AttendeeList({ event, attendees }: { event: EventInfo; attendees: Atten
     <section>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl">People</h2>
-        <button type="button" onClick={() => setAdding(true)} className="btn-quiet"><Plus className="size-5" aria-hidden="true" /> Add a person</button>
+        <div className="flex flex-wrap gap-3">
+          {attendees.length > 0 && <button type="button" onClick={() => download(event, attendees)} className="btn-quiet px-5"><Download className="size-5" aria-hidden="true" /> Download</button>}
+          <button type="button" onClick={() => setAdding(true)} className="btn-quiet px-5"><Plus className="size-5" aria-hidden="true" /> Add a person</button>
+        </div>
       </div>
       {attendees.length > 0 && (
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem]">
@@ -99,6 +113,7 @@ function AttendeeList({ event, attendees }: { event: EventInfo; attendees: Atten
                 <div className="min-w-0">
                   <h3 className="text-lg leading-snug wrap-anywhere">{person.name}</h3>
                   <p className="wrap-anywhere text-soft">{person.email}</p>
+                  {person.checkedInAt && <p className="text-[15px] font-semibold text-teal">Checked in {formatMoment(person.checkedInAt)}</p>}
                 </div>
                 <StatusSelect
                   label={`Status of ${person.name}`}
@@ -150,9 +165,10 @@ export default function EventAttendees() {
           <p className="mt-2 text-lg wrap-anywhere">{formatWhen(event)}{event.location && `, ${event.location}`}</p>
           <Link to={`/event/${event.id}`} className="link mt-1 inline-flex min-h-11 items-center">Open the event page</Link>
         </div>
-        <div className="flex gap-3">
-          <Link to={`/event/${event.id}/edit`} aria-label={`Edit ${event.title}`} className="btn-quiet px-5"><Pencil className="size-5" aria-hidden="true" /> Edit</Link>
-          <button type="button" aria-label={`Delete ${event.title}`} onClick={() => setDeleting(true)} className="btn-quiet border-danger px-5 text-danger hover:bg-rose"><Trash2 className="size-5" aria-hidden="true" /> Delete</button>
+        <div className="flex flex-wrap gap-2 sm:gap-3">
+          <Link to={`/event/${event.id}/edit`} aria-label={`Edit ${event.title}`} className="btn-quiet px-4 sm:px-5"><Pencil className="size-5" aria-hidden="true" /> Edit</Link>
+          <Link to={`/add-event?copy=${event.id}`} aria-label={`Copy ${event.title}`} className="btn-quiet px-4 sm:px-5"><Copy className="size-5" aria-hidden="true" /> Copy</Link>
+          <button type="button" aria-label={`Delete ${event.title}`} onClick={() => setDeleting(true)} className="btn-quiet border-danger px-4 sm:px-5 text-danger hover:bg-rose"><Trash2 className="size-5" aria-hidden="true" /> Delete</button>
         </div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_24rem]">

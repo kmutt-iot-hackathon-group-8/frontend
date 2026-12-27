@@ -21,6 +21,9 @@ export const router = createBrowserRouter([
     children: [
       { path: "login", element: <Login /> },
       { path: "register", element: <Register /> },
+      { path: "forgot-password", lazy: page(() => import("./pages/ForgotPassword")) },
+      { path: "reset-password", lazy: page(() => import("./pages/ResetPassword")) },
+      { path: "confirm-email", lazy: page(() => import("./pages/ConfirmEmail")) },
       {
         element: <WithNavBar />,
         children: [

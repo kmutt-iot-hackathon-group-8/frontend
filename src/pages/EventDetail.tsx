@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { CalendarDays, Clock, MapPin, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock, MapPin, Share, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { Loading, LoadError } from "../components/States";
 import { api, ApiError, type EventInfo } from "../lib/api";
 import { formatDate, formatDateRange, formatTime } from "../lib/dates";
 import { hasCamera } from "../lib/device";
+import { shareEvent } from "../lib/shareEvent";
 import { queryClient, useEvent, useUser } from "../lib/queries";
 import { useDialog } from "../lib/useDialog";
 
@@ -46,7 +47,17 @@ function usePanel(event: EventInfo): Panel {
       void queryClient.invalidateQueries();
     },
   });
-  const count = `${event.attendeeCount} ${event.attendeeCount === 1 ? "person" : "people"} on the list`;
+  const cancel = useMutation({
+    mutationFn: () => api.delete(`/events/${event.id}/registration`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+      toast.success("Registration cancelled", { action: { label: "Undo", onClick: () => register.mutate() } });
+    },
+  });
+  const cancelLink = event.myStatus === "registered" && (
+    <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate()} className="link min-h-11">{cancel.isPending ? "Cancelling..." : "Can't make it? Cancel"}</button>
+  );
+  const count = event.places !== null ? `${event.attendeeCount} of ${event.places} places taken` : `${event.attendeeCount} ${event.attendeeCount === 1 ? "person" : "people"} on the list`;
   if (event.isOwner) {
     return { mood: event.status === "ended" ? "sleepy" : "smug", color: "bg-coral", heading: "This is your event", detail: count, action: (
       <div className="space-y-3">
@@ -61,16 +72,17 @@ function usePanel(event: EventInfo): Panel {
   if (event.myStatus === "registered") {
     const byPhone = hasCamera && <button type="button" onClick={() => open("scan")} className="link min-h-11">No card with you? Scan the box's code</button>;
     return user?.cards.length
-      ? { mood: "wink", color: "bg-butter", heading: "You're registered", detail: "Tap your card at the door to check in.", action: byPhone }
-      : { mood: "curious", color: "bg-butter", heading: "You're registered", detail: "Add a card and you can check in with a tap.", action: <><button type="button" onClick={() => open("card")} className="btn w-full">Add card</button>{byPhone && <p className="mt-2">{byPhone}</p>}</> };
+      ? { mood: "wink", color: "bg-butter", heading: "You're registered", detail: "Tap your card at the door to check in.", action: <>{byPhone}{cancelLink}</> }
+      : { mood: "curious", color: "bg-butter", heading: "You're registered", detail: "Add a card and you can check in with a tap.", action: <><button type="button" onClick={() => open("card")} className="btn w-full">Add card</button><div className="mt-2">{byPhone}{cancelLink}</div></> };
   }
   if (event.registration === "not_open") return { mood: "sleepy", color: "bg-dusk", heading: "Not open yet", detail: `Registration opens on ${formatDate(event.registrationOpens)}.` };
   if (event.registration === "closed") return { mood: "pout", color: "bg-dusk", heading: "Registration has closed", detail: "The organiser can still add you." };
+  if (event.registration === "full") return { mood: "pout", color: "bg-dusk", heading: "All places are taken", detail: "A place opens up when someone cancels, so check back later." };
   return {
     mood: "waiting",
     color: "bg-mint",
     heading: "Registration is open",
-    detail: `Until ${formatDate(event.registrationCloses)}`,
+    detail: `${event.placesLeft === null ? "Until" : `${event.placesLeft} ${event.placesLeft === 1 ? "place" : "places"} left, until`} ${formatDate(event.registrationCloses)}`,
     action: user ? (
       <button type="button" disabled={register.isPending} onClick={() => register.mutate()} className="btn w-full">{register.isPending ? "Registering..." : "Register"}</button>
     ) : (
@@ -124,6 +136,10 @@ export default function EventDetail() {
             <Fact icon={CalendarDays}>{formatDateRange(event.startDate, event.endDate, fullDate)}</Fact>
             <Fact icon={Clock}>{formatTime(event.startTime)} to {formatTime(event.endTime)}</Fact>
             <Fact icon={MapPin}>{event.location || "Place to be announced"}</Fact>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {event.status !== "ended" && <a href={`/api/events/${event.id}/calendar.ics`} className="btn-quiet px-5"><CalendarPlus className="size-5" aria-hidden="true" /> Add to calendar</a>}
+            <button type="button" onClick={() => void shareEvent(event)} className="btn-quiet px-5"><Share className="size-5" aria-hidden="true" /> Share</button>
           </div>
         </div>
         <div className={isBeside ? "lg:col-start-3 lg:row-span-2 lg:row-start-1" : "lg:col-start-2 lg:row-span-3 lg:row-start-1"}>

@@ -26,13 +26,14 @@ export function useUser() {
   });
 }
 
-export function useHasGoogle() {
+// What this server can do. `undefined` until it has said so.
+export function useOptions(): { google?: boolean; mail?: boolean } {
   const { data } = useQuery({
-    queryKey: ["google"],
-    queryFn: async () => (await api.get<{ available: boolean }>("/auth/google")).available,
+    queryKey: ["options"],
+    queryFn: () => api.get<{ google: boolean; mail: boolean }>("/auth/options"),
     staleTime: Infinity,
   });
-  return data ?? false;
+  return data ?? {};
 }
 
 export function useLogins() {
@@ -109,7 +110,7 @@ export function useLogout({ stay = false } = {}) {
   return useMutation({
     mutationFn: () => api.post("/auth/logout"),
     onSuccess: async () => {
-      if (!stay) await navigate("/");
+      if (!stay) await navigate("/", { flushSync: true });
       client.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" && query.queryKey[0] !== "claim" });
       client.setQueryData(["me"], null);
     },

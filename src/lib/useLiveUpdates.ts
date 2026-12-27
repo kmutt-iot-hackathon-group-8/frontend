@@ -23,6 +23,7 @@ function openStream(onDown: () => void) {
   on("events", () => refresh("events"));
   on("attendance", () => refresh("events", "attendees"));
   on("card-linked", () => refresh("me"));
+  on("account", () => refresh("me"));
   on("boxes", () => refresh("boxes"));
   on<CheckIn>("box-added", ({ eventId, eventTitle, name }) => {
     refresh("boxes");

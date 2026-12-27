@@ -15,16 +15,18 @@ export type EventInfo = {
   registrationOpens: string;
   registrationCloses: string;
   status: "upcoming" | "ongoing" | "ended";
-  registration: "not_open" | "open" | "closed";
+  registration: "not_open" | "open" | "full" | "closed";
+  places: number | null; // null: no limit
+  placesLeft: number | null;
   attendeeCount: number;
   isOwner: boolean;
   myStatus: AttendeeStatus | null;
 };
 
-export type User = { id: number; firstName: string; lastName: string; email: string; cards: Card[] };
+export type User = { id: number; firstName: string; lastName: string; email: string; emailConfirmed: boolean; cards: Card[] };
 export type Card = { id: number; number: string; name: string | null };
 export type Logins = { hasPassword: boolean; hasGoogle: boolean };
-export type Attendee = { id: number; name: string; email: string; status: AttendeeStatus };
+export type Attendee = { id: number; name: string; email: string; status: AttendeeStatus; checkedInAt: string | null };
 export type EventSummary = { id: number; title: string };
 export type Box = { id: number; name: string; online: boolean };
 export type OwnBox = Box & { shared: boolean; event: EventSummary | null };

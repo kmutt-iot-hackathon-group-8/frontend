@@ -19,13 +19,13 @@ export default function Privacy() {
       </Part>
       <Part title="Who sees it">
         <p>The organiser of an event sees the name and email of everyone who registers for it or checks in to it. When you tap your card, the box at the door shows your name on its screen. Event pages are public, including what the organiser writes on them.</p>
-        <p>We don't sell your data or use it for ads. ModTap runs on Google Cloud, Neon and Cloudflare, and they store and carry the data for us. The database is in Singapore. These companies also keep short records of visits, such as your network address, to run their services and keep them safe.</p>
+        <p>We don't sell your data or use it for ads. ModTap runs on Google Cloud, Neon and Cloudflare, and Resend sends our emails. They store and carry the data for us. The database is in Singapore. These companies also keep short records of visits, such as your network address, to run their services and keep them safe.</p>
       </Part>
       <Part title="Cookies">
         <p>One cookie keeps you logged in, for up to 30 days. Logging in with Google uses another one for a few minutes. There are no ad cookies.</p>
       </Part>
       <Part title="Changing or deleting it">
-        <p>You can change your details and remove your cards in your account. To get a copy of your data, or to have your account deleted, write to <ContactLink /> from the email you signed up with. We keep your account until you ask us to delete it.</p>
+        <p>You can change your details and remove your cards in your account. You can also download a copy of your data there, or delete your account. Deleting it removes everything on this page right away, with the events you made. We keep your account until you do. If something doesn't work, write to <ContactLink />.</p>
       </Part>
     </TextPage>
   );
