@@ -10,7 +10,7 @@ import Login from "./pages/Login";
 import { CreatedEvents, RegisteredEvents } from "./pages/MyEvents";
 import Register from "./pages/Register";
 
-// Pages only organisers or signed-in people open load when they are first visited.
+// Pages that few people open load when they are first visited.
 const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default });
 
 export const router = createBrowserRouter([
@@ -26,6 +26,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Home /> },
           { path: "event/:id", element: <EventDetail /> },
+          { path: "privacy", lazy: page(() => import("./pages/Privacy")) },
+          { path: "terms", lazy: page(() => import("./pages/Terms")) },
           {
             element: <RequireUser />,
             children: [

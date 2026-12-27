@@ -2,6 +2,7 @@ import { Outlet, ScrollRestoration } from "react-router-dom";
 import { Toaster } from "sonner";
 import { useUser } from "../lib/queries";
 import { useLiveUpdates } from "../lib/useLiveUpdates";
+import Footer from "./Footer";
 import NavBar from "./NavBar";
 
 const toast = {
@@ -30,6 +31,7 @@ export function WithNavBar() {
     <div className={`flex min-h-svh flex-col ${user ? "pb-16 md:pb-0" : ""}`}>
       <NavBar />
       <Outlet />
+      <Footer className="pb-6" />
     </div>
   );
 }
