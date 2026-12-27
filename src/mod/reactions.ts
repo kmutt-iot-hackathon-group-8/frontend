@@ -3,7 +3,18 @@ import type { Mood } from "./drawing";
 export type Reaction = [Mood, number]; // seconds
 
 // What a tap on her head can bring.
-export const HEAD_TAPS: Reaction[] = [["shy", 2.4], ["happy", 1.9], ["wink", 1.6], ["laughing", 1.8], ["curious", 1.8], ["smug", 2.1], ["sparkle", 1.8]];
+export const HEAD_TAPS: Reaction[] = [["happy", 1.9], ["wink", 1.6], ["curious", 1.8], ["smug", 2.1]];
+
+// What the parts away from her head bring. The shuffle of head taps leaves these faces out.
+export const PART_FACES = {
+  tail: [["surprised", 0.7], ["angry", 1.5]],
+  hand: [["sparkle", 1.6]],
+  nose: [["surprised", 0.6], ["shy", 1.6]],
+  cheek: [["shy", 2.2], ["pout", 1.8]],
+  cords: [["pout", 1.2]],
+  feet: [["laughing", 1.4]],
+  belly: [["laughing", 1.6]],
+} satisfies Record<string, Reaction[]>;
 
 // Goes through all of them in a random order, then starts over with another order.
 export function shuffled<T>(all: readonly T[]) {

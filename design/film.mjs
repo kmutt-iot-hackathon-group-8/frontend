@@ -32,7 +32,12 @@ await Promise.all([0, 1, 2].map(async () => {
       Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const go = (seconds) => { for (let t = 0; t < seconds; t += 0.05) she.run(0.05); };
       const she = (window.she = new M.Puppet(document.getElementById("mod"), { waiting: "happy", asleep: "surprised" }[mood] ?? "waiting", hand, false));
-      document.querySelector("#mod svg").setAttribute("viewBox", "-48 -30 488 469");
+      document.querySelector("#mod svg").setAttribute("viewBox", "-74 -30 537 516");
+      // Down to her waist, so her tail shows. It comes up a little, to be easier to press.
+      const tail = document.querySelector("#mod .tail"), raised = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      raised.setAttribute("transform", "translate(-4 -9) rotate(6 108 468)");
+      tail.replaceWith(raised);
+      raised.append(tail);
       go(2.4);
       she.feel(mood === "asleep" ? "sleepy" : mood);
       if (mood === "petted") she.returnAt = 1e9;

@@ -1,5 +1,5 @@
 import { blends, both, brows, drop, eye, eyes, EYES, LASH, mod, moods, n, shut, spiral, TEARS, vein, welling, type Mood } from "./drawing";
-import { HEAD_TAPS, shuffled, type Reaction } from "./reactions";
+import { HEAD_TAPS, PART_FACES, shuffled, type Reaction } from "./reactions";
 
 export type Pose = "card" | "wave";
 export type Touch = "head" | "eye" | "nose" | "cheek" | "ahoge" | "antL" | "antR" | "cords" | "hand" | "belly" | "feet" | "tail";
@@ -63,7 +63,7 @@ export class Puppet {
   private touches: number[] = [];
   private tappedAt = -9;
   private nextHeadTap = shuffled(HEAD_TAPS);
-  private nextCheek = shuffled<Reaction>([["shy", 2.2], ["pout", 1.8]]);
+  private nextCheek = shuffled<Reaction>(PART_FACES.cheek);
   private time = 0;
   private moodAt = 0;
   private blinkAt = -9;
@@ -178,11 +178,11 @@ export class Puppet {
     switch (part) {
       case "tail":
         s.tail.speed += 700;
-        return this.react(["surprised", 0.7], ["angry", 1.5]);
+        return this.react(...PART_FACES.tail);
       case "hand":
         // High five.
         s.arm.speed -= 620;
-        return this.react(["sparkle", 1.6]);
+        return this.react(...PART_FACES.hand);
       case "antL":
         s.antL.speed += 620;
         return this.react(["wink", 1.1]);
@@ -192,20 +192,20 @@ export class Puppet {
       case "ahoge":
         s.ahoge.speed += 900;
         return this.react(["curious", 1.5]);
-      case "nose": return this.react(["surprised", 0.6], ["shy", 1.6]);
+      case "nose": return this.react(...PART_FACES.nose);
       case "cheek": return this.react(this.nextCheek());
       case "eye": return this.react(["crying", 1.8]);
       case "cords":
         s.cords.speed += 420;
-        return this.react(["curious", 1.2]);
+        return this.react(...PART_FACES.cords);
       case "feet":
         s.y.speed -= 420;
-        return this.react(["happy", 1.4]);
+        return this.react(...PART_FACES.feet);
       case "belly":
         // Ticklish.
         s.lean.speed += 60;
         s.squash.speed -= 1.2;
-        return this.react(["laughing", 1.6]);
+        return this.react(...PART_FACES.belly);
       case "head":
         s.ahoge.speed += 620;
         s.nod.speed += 16;

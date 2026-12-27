@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HEAD_TAPS, Rub, shuffled } from "../src/mod/reactions.ts";
+import { HEAD_TAPS, PART_FACES, Rub, shuffled } from "../src/mod/reactions.ts";
 
 test("tapping her head goes through every reaction before one comes back, and never plays the same one twice in a row", () => {
   for (let run = 0; run < 50; run++) {
@@ -14,10 +14,10 @@ test("tapping her head goes through every reaction before one comes back, and ne
   }
 });
 
-test("blushing is one of the reactions, and the face of a head pat isn't", () => {
-  const moods = HEAD_TAPS.map(([mood]) => mood);
-  assert.ok(moods.includes("shy"));
-  assert.ok(!moods.includes("petted"));
+test("a tap on her head never brings a face that belongs to another part or to a head pat", () => {
+  const others = new Set<string>(["petted", ...Object.values(PART_FACES).flat(2).map(String)]);
+  assert.deepEqual(HEAD_TAPS.map(([mood]) => mood).filter((mood) => others.has(mood)), []);
+  assert.ok(HEAD_TAPS.length >= 4);
 });
 
 // Feeds places across her head, 30 ms apart, and says whether any of them made it a pat.
