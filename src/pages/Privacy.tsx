@@ -12,6 +12,7 @@ export default function Privacy() {
           <li>The events you make, register for and check in to, and the pictures you add to them.</li>
           <li>When you logged in, and which browser you used.</li>
         </ul>
+        <p>When you scan a box's code with the camera on this site, the picture stays on your phone.</p>
       </Part>
       <Part title="If you use Google">
         <p>Google gives us your name, your email and an ID for your account. We use them only to make your ModTap account and log you in. We don't get your password, and we can't open anything else in your Google account.</p>

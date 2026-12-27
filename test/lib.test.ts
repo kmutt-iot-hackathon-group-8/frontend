@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatDate, formatDateRange, formatTime, formatWhen, groupEvents, isOnDate, moveEnd, newEventTimes, toDateText } from "../src/lib/dates.ts";
-import { loginProblem, safeNext, withoutProblem } from "../src/lib/paths.ts";
+import { boxCode, loginProblem, safeNext, withoutProblem } from "../src/lib/paths.ts";
 
 test("a date reads the same just after midnight", () => {
   assert.equal(toDateText(new Date(2026, 1, 1, 0, 5)), "2026-02-01");
@@ -98,4 +98,16 @@ test("someone who pressed cancel at Google isn't told off", () => {
 
 test("the link on the box survives a login that went wrong", () => {
   assert.equal(withoutProblem(new URLSearchParams("claim=abc&next=%2Fprofile&error=x&error_description=y")).toString(), "claim=abc&next=%2Fprofile");
+});
+
+test("the camera takes the codes a box shows", () => {
+  assert.deepEqual(boxCode("https://modtap.oakar.dev/register?claim=AbCdEfGh1234"), { claim: "AbCdEfGh1234" });
+  assert.deepEqual(boxCode("http://192.168.1.3:3000/register?claim=AbCdEfGh1234"), { claim: "AbCdEfGh1234" });
+  assert.deepEqual(boxCode("https://modtap.oakar.dev/setup/AbCdEfGh1234"), { setup: "AbCdEfGh1234" });
+});
+
+test("the camera turns down every other code", () => {
+  const others = ["", "hello", "WIFI:T:WPA;S:ModTap;P:12345678;;", "http://192.168.4.1", "https://modtap.oakar.dev/", "https://modtap.oakar.dev/register", "https://modtap.oakar.dev/register?claim=",
+    "https://modtap.oakar.dev/register?claim=../../me", "https://modtap.oakar.dev/setup/", "https://modtap.oakar.dev/setup/a/b", "https://modtap.oakar.dev/event/1?claim=AbCdEfGh1234", "javascript:alert(1)"];
+  for (const text of others) assert.equal(boxCode(text), null, text);
 });

@@ -55,10 +55,10 @@ export function GoogleConnection() {
   if (!useHasGoogle() || !data) return null;
   return (
     <section aria-labelledby="google">
-      <h2 id="google" className="mb-4 text-2xl">Log in with Google</h2>
+      <h2 id="google" className="mb-4 text-2xl">Google</h2>
       <Problem code={params.get("error")} />
       {data.hasGoogle
-        ? <p className="flex min-h-12 items-center gap-3 text-lg"><GoogleLogo /> Google is connected</p>
+        ? <p className="flex min-h-12 items-center gap-3 text-lg"><GoogleLogo /> Connected. You can log in with it.</p>
         : <button type="button" disabled={connect.isPending} onClick={() => connect.mutate()} className="btn-quiet border-line text-ink"><GoogleLogo /> Connect Google</button>}
     </section>
   );

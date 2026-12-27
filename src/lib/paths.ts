@@ -25,3 +25,14 @@ export function withoutProblem(params: URLSearchParams) {
   rest.delete("error_description");
   return rest;
 }
+
+// What a code on a box's screen asks for. The address in front doesn't matter, because only the token is used.
+export function boxCode(text: string): { claim: string } | { setup: string } | null {
+  const url = URL.parse(text);
+  if (!url || !/^https?:$/.test(url.protocol)) return null;
+  const isToken = (token: string | null | undefined): token is string => /^[\w-]{8,32}$/.test(token ?? "");
+  const claim = url.searchParams.get("claim");
+  if (url.pathname === "/register" && isToken(claim)) return { claim };
+  const [, page, setup, ...more] = url.pathname.split("/");
+  return page === "setup" && more.length === 0 && isToken(setup) ? { setup } : null;
+}
