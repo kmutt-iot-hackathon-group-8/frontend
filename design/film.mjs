@@ -13,6 +13,7 @@ const DROWSY = 10;
 const clips = {
   waiting: [34, "card", 0.1], curious: [15, "card", 0.1], happy: [24, "wave", 0.1], wink: [18, "wave", 0.1],
   sparkle: [18, "wave", 0.1], sorry: [16, "wave", 0.1], dizzy: [18, "wave", 0.1], asleep: [23, "wave", 0.05], petted: [13, "wave", 0.1], surprised: [10, "wave", 0.05], laughing: [13, "wave", 0.1],
+  shy: [24, "wave", 0.1], smug: [16, "wave", 0.1], pout: [20, "wave", 0.1],
 };
 const bundle = await build({ logLevel: "silent", configFile: false, root: here + "..", build: { write: false, minify: false, lib: { entry: here + "../src/mod/puppet.ts", name: "M", formats: ["iife"] } } });
 const code = bundle[0].output[0].code;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import type { Mood } from "../mod/drawing";
 import { Puppet, type Pose, type Touch } from "../mod/puppet";
+import { Rub } from "../mod/reactions";
 
 export type { Mood } from "../mod/drawing";
 
@@ -20,7 +21,8 @@ export default function Mod({ mood, pose = "card", eyesShut = false, standing = 
   const holder = useRef<HTMLSpanElement>(null);
   const puppet = useRef<Puppet | null>(null);
   const first = useRef(mood);
-  const rub = useRef({ x: 0, at: 0, way: 0, far: 0, turns: 0, petted: -9999, pressed: 0, part: null as Touch | null });
+  const rub = useRef(new Rub());
+  const pressed = useRef({ at: 0, part: null as Touch | null, petted: false });
 
   useEffect(() => {
     const node = holder.current;
@@ -87,32 +89,24 @@ export default function Mod({ mood, pose = "card", eyesShut = false, standing = 
     const box = event.currentTarget.getBoundingClientRect();
     const across = (event.clientX - box.left) / box.width;
     const onHead = across > 0.14 && across < 0.9 && (event.clientY - box.top) / box.width < 0.62;
-    const hand = rub.current;
-    const step = event.clientX - hand.x;
-    if (!onHead || event.timeStamp - hand.at > 600) Object.assign(hand, { way: 0, far: 0, turns: 0 });
-    else {
-      if (Math.sign(step) === -hand.way) hand.turns++;
-      if (step !== 0) hand.way = Math.sign(step);
-      hand.far += Math.abs(step);
-    }
-    hand.x = event.clientX;
-    hand.at = event.timeStamp;
-    const pressed = event.buttons > 0;
-    if (!onHead || hand.far < 24 || (!pressed && hand.turns === 0) || stillness()) return;
-    hand.petted = event.timeStamp;
+    if (!onHead) return rub.current.stop();
+    const isPressed = event.buttons > 0;
+    if (!rub.current.move(event.clientX, event.timeStamp, isPressed) || stillness()) return;
+    if (isPressed) pressed.current.petted = true;
     puppet.current?.pet((across - 0.52) * 2.6);
   }
 
   // The part is taken when the press starts, because she moves.
   function press(event: PointerEvent) {
-    rub.current.pressed = event.timeStamp;
-    rub.current.part = puppet.current?.partAt(event.target as Element, event.clientX, event.clientY) ?? null;
+    rub.current.press(event.clientX);
+    const part = puppet.current?.partAt(event.target as Element, event.clientX, event.clientY) ?? null;
+    pressed.current = { at: event.timeStamp, part, petted: false };
   }
 
   function touch() {
-    const { part, petted, pressed } = rub.current;
-    if (!part || performance.now() - petted < 700 || stillness()) return;
-    if (part === "head" && performance.now() - pressed > PAT_MS) puppet.current?.pet(0, 1.5);
+    const { at, part, petted } = pressed.current;
+    if (!part || petted || stillness()) return;
+    if (part === "head" && performance.now() - at > PAT_MS) puppet.current?.pet(0, 1.5);
     else puppet.current?.touch(part);
   }
 
@@ -128,10 +122,10 @@ export default function Mod({ mood, pose = "card", eyesShut = false, standing = 
   );
 }
 
-// Mod looking over the edge of whatever comes right below her.
+// Mod looking over the edge of whatever comes right below her. Only that edge cuts her off.
 export function PeekingMod({ className = "", ...mod }: ModProps) {
   return (
-    <div className={`mx-auto aspect-[488/400] w-56 overflow-x-visible overflow-y-clip ${className}`}>
+    <div className={`mx-auto aspect-[488/400] w-56 [clip-path:inset(-25%_-50%_0)] ${className}`}>
       <Mod {...mod} className="w-full" />
     </div>
   );

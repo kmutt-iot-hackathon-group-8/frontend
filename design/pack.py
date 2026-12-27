@@ -8,7 +8,7 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = f"{HERE}/../../backend/firmware/nfc-checkin"
 W, H = 156, 150
-ORDER = ["waiting", "curious", "happy", "wink", "sparkle", "sorry", "dizzy", "asleep", "petted", "laughing", "surprised"]
+ORDER = ["waiting", "curious", "happy", "wink", "sparkle", "sorry", "dizzy", "asleep", "petted", "laughing", "surprised", "shy", "smug", "pout"]
 BITS = ["heart", "star", "zed"]
 SOLID, SOFT = 200, 55  # colours that cover, and see-through ones for the edges
 
@@ -138,11 +138,11 @@ def film():
     print(len(starts), "frames", len(data) // 1024, "KB,", len(data) // len(starts), "bytes a frame")
     lut = np.concatenate([palette[:, :3], palette[:, 3:]], axis=1).round().astype(np.uint8)
     lut[:, 0] &= 0xF8; lut[:, 1] &= 0xFC; lut[:, 2] &= 0xF8
-    sheet = Image.new("RGB", (W * 6, H * 2), "#ffe6d2")
+    sheet = Image.new("RGB", (W * 7, H * 2), "#ffe6d2")
     for i, clip in enumerate(clips.values()):
         picture = Image.fromarray(lut[index(clip[len(clip) // 2])], "RGBA")
-        sheet.paste(picture, (i % 6 * W, i // 6 * H), picture)
-    sheet.resize((W * 12, H * 4), Image.NEAREST).save(f"{HERE}/film-sheet.png")
+        sheet.paste(picture, (i % 7 * W, i // 7 * H), picture)
+    sheet.resize((W * 14, H * 4), Image.NEAREST).save(f"{HERE}/film-sheet.png")
 
 
 def fonts():

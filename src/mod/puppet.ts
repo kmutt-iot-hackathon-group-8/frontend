@@ -1,4 +1,5 @@
 import { blends, both, brows, drop, eye, eyes, EYES, LASH, mod, moods, n, shut, spiral, TEARS, vein, welling, type Mood } from "./drawing";
+import { HEAD_TAPS, shuffled, type Reaction } from "./reactions";
 
 export type Pose = "card" | "wave";
 export type Touch = "head" | "eye" | "nose" | "cheek" | "ahoge" | "antL" | "antR" | "cords" | "hand" | "belly" | "feet" | "tail";
@@ -58,8 +59,11 @@ export class Puppet {
   private mood: Mood = "waiting";
   private shown: Mood = "waiting";
   private back: Mood | null = null; // the mood to return to after a touch
-  private plan: [Mood, number][] = []; // the moods still to come before that
+  private plan: Reaction[] = []; // the moods still to come before that
   private touches: number[] = [];
+  private tappedAt = -9;
+  private nextHeadTap = shuffled(HEAD_TAPS);
+  private nextCheek = shuffled<Reaction>([["shy", 2.2], ["pout", 1.8]]);
   private time = 0;
   private moodAt = 0;
   private blinkAt = -9;
@@ -166,7 +170,6 @@ export class Puppet {
   touch(part: Touch) {
     const { s, time: t } = this;
     this.touches = [...this.touches.filter((at) => t - at < 4), t];
-    s.squash.speed -= 1.2;
     if (this.touches.length > 6) {
       this.touches = [];
       return this.react(["dizzy", 2.4]);
@@ -190,7 +193,7 @@ export class Puppet {
         s.ahoge.speed += 900;
         return this.react(["curious", 1.5]);
       case "nose": return this.react(["surprised", 0.6], ["shy", 1.6]);
-      case "cheek": return this.react(["pout", 1.8]);
+      case "cheek": return this.react(this.nextCheek());
       case "eye": return this.react(["crying", 1.8]);
       case "cords":
         s.cords.speed += 420;
@@ -201,16 +204,20 @@ export class Puppet {
       case "belly":
         // Ticklish.
         s.lean.speed += 60;
+        s.squash.speed -= 1.2;
         return this.react(["laughing", 1.6]);
       case "head":
         s.ahoge.speed += 620;
-        s.nod.speed += 40;
-        return this.react(["curious", 0.9], ["happy", 1.1]);
+        s.nod.speed += 16;
+        // Quick taps leave each face time to be seen.
+        if (t - this.tappedAt < 0.7) return;
+        this.tappedAt = t;
+        return this.react(this.nextHeadTap());
     }
   }
 
   // Goes through these moods, then back to the one she was in.
-  private react(...plan: [Mood, number][]) {
+  private react(...plan: Reaction[]) {
     this.back ??= this.mood;
     this.plan = plan.slice(1);
     this.returnAt = this.time + plan[0][1];
@@ -250,7 +257,7 @@ export class Puppet {
     // The new face appears behind a blink.
     if (mood === "surprised") this.shown = mood;
     else this.blinkAt = this.time;
-    this.s.squash.speed += mood === "surprised" ? -3.4 : -1.5;
+    this.s.squash.speed += mood === "surprised" ? -2.6 : -0.5;
     if (mood === "surprised") this.s.y.speed -= 420;
     if (mood === "sparkle" || mood === "happy") this.s.y.speed -= 260;
     numbers(moods[mood].brows).forEach((value, index) => { this.brows[index].goal = value; });
@@ -268,7 +275,7 @@ export class Puppet {
     const pick = Math.floor(Math.random() * 5);
     if (pick === 0) s.antL.speed += 330;
     if (pick === 1) s.antR.speed -= 330;
-    if (pick === 2) { s.y.speed -= 230; s.squash.speed -= 1.2; }
+    if (pick === 2) s.y.speed -= 230;
     if (pick === 3) { s.ahoge.speed += 380; s.antL.speed += 150; }
     if (pick === 4) this.blinkAt = this.time + 0.32; // two quick blinks
     if (pick === 4) s.tilt.speed += this.mood === "curious" ? -60 : 60;
