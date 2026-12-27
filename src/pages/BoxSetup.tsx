@@ -6,7 +6,7 @@ import { PeekingMod, type Mood } from "../components/Mod";
 import { Loading, LoadError } from "../components/States";
 import { api, ApiError, type BoxState } from "../lib/api";
 import { formatWhen } from "../lib/dates";
-import { useBoxSetup } from "../lib/queries";
+import { useBoxSetup, useLogout, useUser } from "../lib/queries";
 
 function Step({ title, heading, mood, children }: { title: string; heading: string; mood: Mood; children: ReactNode }) {
   return (
@@ -18,6 +18,19 @@ function Step({ title, heading, mood, children }: { title: string; heading: stri
         {children}
       </div>
     </main>
+  );
+}
+
+// Logging out leads to the login page, and from there back to this box.
+function SwitchAccount() {
+  const { data: user } = useUser();
+  const logout = useLogout({ stay: true });
+  if (!user) return null;
+  return (
+    <p className="mt-6 text-base wrap-anywhere text-soft">
+      You're logged in as {user.email}.{" "}
+      <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="link min-h-11">Use another account</button>
+    </p>
   );
 }
 
@@ -43,6 +56,7 @@ export default function BoxSetup() {
     return (
       <Step title="Set up a box" heading="Can't set up this box" mood="sorry">
         <p role="alert" className="mt-2 wrap-anywhere">{error.message}</p>
+        {error.status !== 410 && <SwitchAccount />}
       </Step>
     );
   }
@@ -79,6 +93,7 @@ export default function BoxSetup() {
           <button type="button" disabled={pick.isPending} onClick={() => pick.mutate(null)} className="min-h-11 font-semibold text-danger underline underline-offset-3 disabled:opacity-60">Stop using this box</button>
         )}
       </div>
+      <SwitchAccount />
     </Step>
   );
 }

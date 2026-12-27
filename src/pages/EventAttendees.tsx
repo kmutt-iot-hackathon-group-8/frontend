@@ -44,13 +44,13 @@ function AddPerson({ eventId, onClose }: { eventId: number; onClose: () => void 
 function CheckedIn({ attendees, over }: { attendees: Attendee[]; over: boolean }) {
   const present = attendees.filter((person) => person.status === "present").length;
   return (
-    <div className="flex items-end justify-between gap-4 overflow-hidden rounded-3xl border-2 border-line bg-mint pl-6 sm:pl-8">
+    <div className="flex items-end justify-between gap-2 overflow-hidden rounded-3xl border-2 border-line bg-mint pl-5 sm:gap-4 sm:pl-8">
       <p role="status" className="self-center py-6 text-lg sm:text-xl">
         <span className="block font-display leading-none"><span className="text-6xl sm:text-7xl">{present}</span> <span className="text-2xl whitespace-nowrap">checked in</span></span>
         <span className="mt-3 block">{attendees.length === 0 ? "Nobody on the list yet" : `${attendees.length} on the list`}</span>
       </p>
       {/* A new check-in makes her jump. */}
-      <Mod key={present} mood={over ? "sleepy" : present > 0 ? "happy" : "waiting"} pose="wave" className="-mb-8 w-36 shrink-0 sm:mr-2 sm:w-40" />
+      <Mod key={present} mood={over ? "sleepy" : present > 0 ? "happy" : "waiting"} pose="wave" className="-mb-8 w-30 shrink-0 min-[22rem]:w-36 sm:mr-2 sm:w-40" />
     </div>
   );
 }
@@ -155,7 +155,7 @@ export default function EventAttendees() {
           <button type="button" aria-label={`Delete ${event.title}`} onClick={() => setDeleting(true)} className="btn-quiet border-danger px-5 text-danger hover:bg-rose"><Trash2 className="size-5" aria-hidden="true" /> Delete</button>
         </div>
       </div>
-      <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[1fr_24rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-6 lg:order-2">
           <CheckedIn attendees={people.data} over={event.status === "ended"} />
           <EventBoxes event={event} />

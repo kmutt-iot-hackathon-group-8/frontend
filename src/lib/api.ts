@@ -5,6 +5,7 @@ export type EventInfo = {
   title: string;
   description: string;
   image: string | null;
+  imageRatio: number | null; // width divided by height
   location: string;
   contact: string;
   startDate: string;
@@ -21,6 +22,7 @@ export type EventInfo = {
 };
 
 export type User = { id: number; firstName: string; lastName: string; email: string; cardId: string | null };
+export type Logins = { hasPassword: boolean; hasGoogle: boolean };
 export type Attendee = { id: number; name: string; email: string; status: AttendeeStatus };
 export type EventSummary = { id: number; title: string };
 export type Box = { id: number; name: string; online: boolean };

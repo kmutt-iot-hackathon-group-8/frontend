@@ -85,18 +85,30 @@ function StatusPanel({ event }: { event: EventInfo }) {
   );
 }
 
+// In the picture's own shape. Only very long or very tall ones get space around them.
+function Picture({ event, ratio }: { event: EventInfo; ratio: number }) {
+  return (
+    <div style={{ width: `min(100%, ${ratio * 34}rem)` }}>
+      <EventImage src={event.image} date={event.startDate} eager fits={ratio === event.imageRatio} style={{ aspectRatio: ratio }} className="rounded-3xl" />
+    </div>
+  );
+}
+
 export default function EventDetail() {
   const { id = "" } = useParams();
   const { data: event, error, refetch } = useEvent(id);
   if (error instanceof ApiError && error.status === 404) return <NotFound />;
   if (!event) return error ? <LoadError error={error} onRetry={() => void refetch()} /> : <Loading label="Loading the event" />;
 
+  const ratio = Math.min(3, Math.max(0.5, event.imageRatio ?? 1.6));
+  // Upright and square pictures stand next to the title, wide ones go across.
+  const isBeside = Boolean(event.image) && ratio < 1.25;
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-16 sm:px-6">
       <title>{`${event.title} | ModTap`}</title>
       <BackLink />
-      <div className="mt-2 grid gap-x-12 gap-y-6 lg:grid-cols-[1fr_22rem] lg:grid-rows-[auto_auto_1fr]">
-        <div className="min-w-0 lg:row-start-2">
+      <div className={`mt-2 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 ${isBeside ? "lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]" : "lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr]"}`}>
+        <div className={`min-w-0 ${isBeside ? "lg:col-start-2 lg:row-start-1" : "lg:row-start-2"}`}>
           <h1 className="text-4xl leading-tight wrap-anywhere sm:text-5xl">{event.title}</h1>
           <div className="mt-5 space-y-2 text-lg">
             <Fact icon={CalendarDays}>{formatDateRange(event.startDate, event.endDate, fullDate)}</Fact>
@@ -104,11 +116,11 @@ export default function EventDetail() {
             <Fact icon={MapPin}>{event.location || "Place to be announced"}</Fact>
           </div>
         </div>
-        <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+        <div className={isBeside ? "lg:col-start-3 lg:row-span-2 lg:row-start-1" : "lg:col-start-2 lg:row-span-3 lg:row-start-1"}>
           <StatusPanel event={event} />
         </div>
-        {event.image && <EventImage src={event.image} date={event.startDate} eager className="h-48 rounded-3xl sm:h-80 lg:col-start-1 lg:row-start-1" />}
-        <div className="min-w-0 max-w-2xl space-y-8 text-lg lg:row-start-3">
+        {event.image && <div className={`lg:col-start-1 lg:row-start-1 ${isBeside ? "lg:row-span-2" : ""}`}><Picture event={event} ratio={ratio} /></div>}
+        <div className={`min-w-0 max-w-2xl space-y-8 text-lg ${isBeside ? "lg:col-start-2 lg:row-start-2" : "lg:row-start-3"}`}>
           {event.description && (
             <section>
               <h2 className="mb-2 text-2xl">About this event</h2>

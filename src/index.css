@@ -63,6 +63,8 @@
   html {
     scrollbar-gutter: stable;
     scroll-padding-top: 6rem;
+    /* Two quick presses are two presses, not a zoom. */
+    touch-action: manipulation;
   }
   body {
     @apply bg-page font-sans text-base text-ink;

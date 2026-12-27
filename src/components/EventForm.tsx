@@ -1,14 +1,13 @@
 import { CalendarDays, Clock, ImagePlus } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type EventInfo } from "../lib/api";
-import { today } from "../lib/dates";
+import { moveEnd, newEventTimes, today } from "../lib/dates";
 import { queryClient } from "../lib/queries";
 import { shrinkPicture } from "../lib/shrinkPicture";
 import { useSubmit } from "../lib/useSubmit";
 import { ConfirmDialog } from "./Dialog";
-import EventImage from "./EventImage";
 import Field, { FormMessage, TextArea } from "./Field";
 
 function PicturePicker({ current, onPick }: { current: string | null; onPick: (file: Promise<File> | null) => void }) {
@@ -39,9 +38,9 @@ function PicturePicker({ current, onPick }: { current: string | null; onPick: (f
         htmlFor={id}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); pick(event.dataTransfer.files[0]); }}
-        className={`relative flex aspect-4/3 w-full cursor-pointer items-center justify-center overflow-hidden rounded-3xl border-2 border-line bg-cream transition-colors hover:bg-mint has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-teal ${shown ? "" : "border-dashed"}`}
+        className={`relative flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-3xl border-2 border-line bg-cream transition-colors hover:bg-mint has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-teal ${shown ? "min-h-32" : "h-32 border-dashed sm:aspect-4/3 sm:h-auto"}`}
       >
-        {shown && <EventImage src={shown} eager className="absolute! inset-0" />}
+        {shown && <img src={shown} alt="" className="max-h-[42rem] w-full object-contain" />}
         <span className={`btn-quiet ${shown ? "absolute right-4 bottom-4" : ""}`}>
           <ImagePlus className="size-5" aria-hidden="true" />
           {shown ? "Change picture" : "Add a picture"}
@@ -92,11 +91,29 @@ export default function EventForm({ event }: { event?: EventInfo }) {
     if (done !== null) void navigate(setup ? `/setup/${encodeURIComponent(setup)}` : `/event/${done}/attendees`, { replace: true });
   }, [done, navigate, setup]);
 
-  // Fills the matching end date when a start date is picked first.
-  function follow(form: HTMLFormElement, from: string, to: string) {
-    const [source, target] = [from, to].map((name) => form.elements.namedItem(name) as HTMLInputElement);
-    if (source.value && (!target.value || target.value < source.value)) target.value = source.value;
-    target.min = source.value;
+  const [times] = useState(() => event ?? newEventTimes());
+  const start = useRef({ date: times.startDate, time: times.startTime });
+  const lastDay = useRef(times.endDate);
+
+  // Keeps the other dates right when one of them changes.
+  function follow(form: HTMLFormElement, changed: string) {
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+    const [startDate, startTime, endDate, endTime, closes] = ["startDate", "startTime", "endDate", "endTime", "registrationCloses"].map(field);
+    if ((changed === "startDate" || changed === "startTime") && startDate.value && startTime.value) {
+      const now = { date: startDate.value, time: startTime.value };
+      const end = moveEnd(start.current, now, { date: endDate.value, time: endTime.value });
+      endDate.value = end.date;
+      endTime.value = end.time;
+      start.current = now;
+    }
+    // Registration goes on until the event ends, unless another day was picked.
+    if (endDate.value) {
+      if (closes.value === lastDay.current || closes.value > endDate.value) closes.value = endDate.value;
+      lastDay.current = endDate.value;
+    }
+    endDate.min = startDate.value;
+    closes.min = field("registrationOpens").value;
+    closes.max = endDate.value;
   }
 
   const date = { type: "date", icon: CalendarDays } as const;
@@ -107,28 +124,23 @@ export default function EventForm({ event }: { event?: EventInfo }) {
       onSubmit={(submit) => void onSubmit(submit)}
       onChange={(change) => {
         setChanged(true);
-        const name = (change.target as HTMLInputElement).name;
-        if (name === "startDate") {
-          follow(change.currentTarget, "startDate", "endDate");
-          follow(change.currentTarget, "startDate", "registrationCloses");
-        }
-        if (name === "registrationOpens") follow(change.currentTarget, "registrationOpens", "registrationCloses");
+        follow(change.currentTarget, (change.target as HTMLInputElement).name);
       }}
     >
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
+      <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
         <PicturePicker current={event?.image ?? null} onPick={(file) => { setPicture(file); setChanged(true); }} />
         <div className="space-y-6">
           <Field label="Title" name="title" placeholder="Event name" maxLength={120} defaultValue={event?.title} error={errors.title} />
           <div className="grid grid-cols-2 gap-x-3 gap-y-5">
-            <Field {...date} label="Start date" name="startDate" defaultValue={event?.startDate} error={errors.startDate} />
-            <Field {...date} label="End date" name="endDate" defaultValue={event?.endDate} error={errors.endDate} />
-            <Field {...time} label="Start time" name="startTime" defaultValue={event?.startTime ?? "09:00"} error={errors.startTime} />
-            <Field {...time} label="End time" name="endTime" defaultValue={event?.endTime ?? "17:00"} error={errors.endTime} />
+            <Field {...date} label="Start date" name="startDate" defaultValue={times.startDate} error={errors.startDate} />
+            <Field {...date} label="End date" name="endDate" defaultValue={times.endDate} error={errors.endDate} />
+            <Field {...time} label="Start time" name="startTime" defaultValue={times.startTime} error={errors.startTime} />
+            <Field {...time} label="End time" name="endTime" defaultValue={times.endTime} error={errors.endTime} />
           </div>
           <h2 className="pt-2 text-xl">Registration</h2>
           <div className="grid grid-cols-2 gap-x-3 gap-y-5">
             <Field {...date} label="Opens" name="registrationOpens" defaultValue={event?.registrationOpens ?? today()} error={errors.registrationOpens} />
-            <Field {...date} label="Closes" name="registrationCloses" defaultValue={event?.registrationCloses} error={errors.registrationCloses} />
+            <Field {...date} label="Closes" name="registrationCloses" defaultValue={event?.registrationCloses ?? times.endDate} error={errors.registrationCloses} />
           </div>
         </div>
       </div>

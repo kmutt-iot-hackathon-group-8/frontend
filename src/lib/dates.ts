@@ -7,6 +7,23 @@ export function toDateText(date: Date) {
 
 export const today = () => toDateText(new Date());
 
+const timeText = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
+export function newEventTimes(from = new Date()) {
+  const end = new Date(from.getTime() + 3 * 3_600_000);
+  return { startDate: toDateText(from), startTime: timeText(from), endDate: toDateText(end), endTime: timeText(end) };
+}
+
+type Moment = { date: string; time: string };
+
+// The new end after the start moved, so the event stays as long as it was.
+export function moveEnd(before: Moment, after: Moment, end: Moment): Moment {
+  const [from, to, old] = [before, after, end].map(({ date, time }) => Date.parse(`${date}T${time}Z`));
+  if ([from, to, old].some(Number.isNaN)) return end;
+  const [date, time] = new Date(old + to - from).toISOString().split("T");
+  return { date, time: time.slice(0, 5) };
+}
+
 export function formatDate(date: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) {
   return new Date(`${date}T00:00`).toLocaleDateString("en-US", options);
 }

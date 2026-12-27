@@ -7,13 +7,15 @@ import CardArt from "../components/CardArt";
 import CardLinker from "../components/CardLinker";
 import { ConfirmDialog } from "../components/Dialog";
 import Field, { FormMessage } from "../components/Field";
+import { GoogleConnection } from "../components/GoogleLogin";
 import YourBoxes from "../components/YourBoxes";
 import { api, type User } from "../lib/api";
-import { queryClient, useLogout, useUser } from "../lib/queries";
+import { queryClient, useLogins, useLogout, useUser } from "../lib/queries";
 import { useSubmit } from "../lib/useSubmit";
 
 function AccountForm({ user }: { user: User }) {
   const [newPassword, setNewPassword] = useState("");
+  const hasPassword = useLogins().data?.hasPassword ?? true;
   const { errors, message, pending, onSubmit } = useSubmit(async ({ newPassword: password, currentPassword, ...values }, form) => {
     const result = await api.patch<{ user: User }>("/me", password ? { ...values, newPassword: password, currentPassword } : values);
     queryClient.setQueryData(["me"], result.user);
@@ -22,6 +24,7 @@ function AccountForm({ user }: { user: User }) {
       if (input instanceof HTMLInputElement) input.value = "";
     }
     setNewPassword("");
+    if (password) void queryClient.invalidateQueries({ queryKey: ["logins"] });
     toast.success("Changes saved");
   });
   return (
@@ -32,8 +35,8 @@ function AccountForm({ user }: { user: User }) {
         <Field label="Last name" name="lastName" autoComplete="family-name" defaultValue={user.lastName} error={errors.lastName} />
       </div>
       <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={user.email} error={errors.email} />
-      <Field label="New password" name="newPassword" type="password" autoComplete="new-password" hint="Leave empty to keep the one you have" onChange={(event) => setNewPassword(event.target.value)} error={errors.newPassword} />
-      {newPassword && <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" error={errors.currentPassword} />}
+      <Field label={hasPassword ? "New password" : "Password"} name="newPassword" type="password" autoComplete="new-password" hint={hasPassword ? "Leave empty to keep the one you have" : "Add one to log in with your email too"} onChange={(event) => setNewPassword(event.target.value)} error={errors.newPassword} />
+      {hasPassword && newPassword && <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" error={errors.currentPassword} />}
       <FormMessage>{message}</FormMessage>
       <button type="submit" disabled={pending} className="btn">{pending ? "Saving..." : "Save"}</button>
     </form>
@@ -89,6 +92,7 @@ export default function Profile() {
         <YourCard user={user} onLink={() => setParams({ link: "1" }, { replace: true })} />
         <div className="max-w-xl space-y-12">
           <AccountForm user={user} />
+          <GoogleConnection />
           <YourBoxes />
         </div>
       </div>

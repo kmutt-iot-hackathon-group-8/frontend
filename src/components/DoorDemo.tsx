@@ -92,11 +92,11 @@ export default function DoorDemo({ event }: { event: string }) {
     <div className="relative h-84 sm:h-128">
       <Mod mood={look.mood} pose="wave" className="absolute bottom-20 left-[-5%] w-[60%] max-w-90 sm:bottom-24 sm:left-0" />
       <div className="absolute right-0 bottom-14 z-20 w-[45%] max-w-60 rounded-3xl border-2 border-line bg-white p-2 sm:bottom-16 sm:p-3">
-        <div className="relative isolate flex aspect-4/3 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-line px-2 text-center" style={{ background: before }}>
+        <div className="relative isolate flex aspect-4/3 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-line px-1.5 text-center sm:px-2" style={{ background: before }}>
           <span key={stage} aria-hidden="true" className="absolute inset-0 -z-10 animate-flood" style={{ background: look.color }} />
           <p role="status">
-            <span className="block font-display text-lg leading-tight sm:text-xl">{look.heading}</span>
-            <span className="mt-1 line-clamp-2 text-sm leading-tight text-soft sm:text-base">{look.detail}</span>
+            <span className="block font-display leading-tight min-[22rem]:text-lg sm:text-xl">{look.heading}</span>
+            <span className="mt-1 line-clamp-2 text-sm leading-tight wrap-anywhere max-[22rem]:line-clamp-1 text-soft sm:text-base">{look.detail}</span>
           </p>
         </div>
         <div ref={reader} className="flex h-9 items-end justify-center pb-1 text-teal sm:h-12 sm:pb-2">

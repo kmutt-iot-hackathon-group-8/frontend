@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDate, formatDateRange, formatTime, formatWhen, groupEvents, isOnDate, toDateText } from "../src/lib/dates.ts";
-import { safeNext } from "../src/lib/paths.ts";
+import { formatDate, formatDateRange, formatTime, formatWhen, groupEvents, isOnDate, moveEnd, newEventTimes, toDateText } from "../src/lib/dates.ts";
+import { loginProblem, safeNext, withoutProblem } from "../src/lib/paths.ts";
 
 test("a date reads the same just after midnight", () => {
   assert.equal(toDateText(new Date(2026, 1, 1, 0, 5)), "2026-02-01");
@@ -48,4 +48,54 @@ test("the list goes from what's on now to what's over, the latest of those first
     [["On now", [4]], ["Coming up", [5, 2]], ["Over", [3, 1]]],
   );
   assert.deepEqual(groupEvents([]), []);
+});
+
+test("a new event starts now and lasts three hours", () => {
+  assert.deepEqual(newEventTimes(new Date(2026, 11, 27, 14, 5)), { startDate: "2026-12-27", startTime: "14:05", endDate: "2026-12-27", endTime: "17:05" });
+});
+
+test("a new event made late in the evening ends the next day", () => {
+  assert.deepEqual(newEventTimes(new Date(2026, 11, 31, 22, 30)), { startDate: "2026-12-31", startTime: "22:30", endDate: "2027-01-01", endTime: "01:30" });
+});
+
+test("moving the start moves the end along, so the event stays as long as it was", () => {
+  const start = { date: "2026-12-27", time: "14:00" };
+  const end = { date: "2026-12-27", time: "17:00" };
+  assert.deepEqual(moveEnd(start, { date: "2027-01-03", time: "14:00" }, end), { date: "2027-01-03", time: "17:00" });
+  assert.deepEqual(moveEnd(start, { date: "2026-12-27", time: "22:15" }, end), { date: "2026-12-28", time: "01:15" });
+  assert.deepEqual(moveEnd(start, { date: "2026-12-26", time: "09:00" }, { date: "2026-12-29", time: "18:00" }), { date: "2026-12-28", time: "13:00" });
+});
+
+test("a start or end that isn't filled in yet moves nothing", () => {
+  const start = { date: "2026-12-27", time: "14:00" };
+  const end = { date: "2026-12-27", time: "17:00" };
+  assert.deepEqual(moveEnd(start, { date: "", time: "14:00" }, end), end);
+  assert.deepEqual(moveEnd(start, { date: "2026-12-28", time: "14:00" }, { date: "", time: "17:00" }), { date: "", time: "17:00" });
+  assert.deepEqual(moveEnd({ date: "", time: "" }, start, end), end);
+});
+
+test("typing a year digit by digit doesn't spoil the end", () => {
+  let start = { date: "2026-12-27", time: "14:05" };
+  let end = { date: "2026-12-27", time: "17:05" };
+  for (const date of ["0002-12-27", "0020-12-27", "0202-12-27", "2027-12-27"]) {
+    const next = { date, time: "14:05" };
+    end = moveEnd(start, next, end);
+    start = next;
+  }
+  assert.deepEqual(end, { date: "2027-12-27", time: "17:05" });
+});
+
+test("a login that went wrong says what to do next", () => {
+  assert.match(loginProblem("account_not_linked") ?? "", /already has an account/);
+  assert.match(loginProblem("account_already_linked_to_different_user") ?? "", /another ModTap account/);
+  assert.match(loginProblem("state_mismatch") ?? "", /try again/);
+});
+
+test("someone who pressed cancel at Google isn't told off", () => {
+  assert.equal(loginProblem("access_denied"), null);
+  assert.equal(loginProblem(null), null);
+});
+
+test("the link on the box survives a login that went wrong", () => {
+  assert.equal(withoutProblem(new URLSearchParams("claim=abc&next=%2Fprofile&error=x&error_description=y")).toString(), "claim=abc&next=%2Fprofile");
 });

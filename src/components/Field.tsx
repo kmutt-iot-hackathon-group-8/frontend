@@ -6,10 +6,11 @@ type FieldProps = Shared & { icon?: LucideIcon } & InputHTMLAttributes<HTMLInput
 
 const labelStyle = "mb-1.5 block font-semibold";
 export const inputStyle =
-  "block min-h-12 w-full rounded-2xl border-2 border-line/60 bg-white px-4 text-base text-ink transition-colors placeholder:text-soft hover:border-line focus:border-teal focus:outline-3 focus:outline-offset-0 focus:outline-teal/25 aria-invalid:border-danger";
-// The browser's own picker opens from the icon on the right.
+  "block min-h-12 w-full min-w-0 rounded-2xl border-2 border-line/60 bg-white px-4 text-base text-ink transition-colors placeholder:text-soft hover:border-line focus:border-teal focus:outline-3 focus:outline-offset-0 focus:outline-teal/25 aria-invalid:border-danger";
+// Phones open their picker from anywhere in the field, and iPhones make it wider than its place unless its own look is off.
+// Elsewhere the browser's picker opens from the icon on the right.
 const picker =
-  "[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
+  "h-12 appearance-none leading-11 max-sm:px-3 [&::-webkit-date-and-time-value]:text-left [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0";
 
 function useDescription(error?: string, hint?: string) {
   const id = useId();
@@ -34,7 +35,7 @@ export default function Field({ label, error, hint, icon: Icon, type = "text", .
       <label htmlFor={id} className={labelStyle}>{label}</label>
       <div className="relative">
         <input id={id} type={isPassword && visible ? "text" : type} {...aria} {...input} className={`${inputStyle} ${isPassword ? "pr-14" : ""} ${Icon ? picker : ""}`} />
-        {Icon && <Icon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 bg-white text-teal" />}
+        {Icon && <Icon aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 bg-white text-teal max-sm:hidden" />}
         {isPassword && (
           <button
             type="button"

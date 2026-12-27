@@ -1,7 +1,7 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { api, ApiError, type Attendee, type Box, type BoxSetup, type EventInfo, type OwnBox, type User } from "./api";
+import { api, ApiError, type Attendee, type Box, type BoxSetup, type EventInfo, type Logins, type OwnBox, type User } from "./api";
 
 export const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +24,19 @@ export function useUser() {
     queryFn: async () => (await api.get<{ user: User | null }>("/auth/me")).user,
     staleTime: Infinity,
   });
+}
+
+export function useHasGoogle() {
+  const { data } = useQuery({
+    queryKey: ["google"],
+    queryFn: async () => (await api.get<{ available: boolean }>("/auth/google")).available,
+    staleTime: Infinity,
+  });
+  return data ?? false;
+}
+
+export function useLogins() {
+  return useQuery({ queryKey: ["logins"], queryFn: () => api.get<Logins>("/me/logins") });
 }
 
 export function useEvents(search: string) {
@@ -89,14 +102,15 @@ export function useDeleteEvent() {
   });
 }
 
-export function useLogout() {
+// With `stay`, the link that's open keeps working for whoever logs in next.
+export function useLogout({ stay = false } = {}) {
   const client = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
     mutationFn: () => api.post("/auth/logout"),
     onSuccess: async () => {
-      await navigate("/");
-      client.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" });
+      if (!stay) await navigate("/");
+      client.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" && query.queryKey[0] !== "claim" });
       client.setQueryData(["me"], null);
     },
   });
