@@ -147,7 +147,9 @@ def film():
 
 def fonts():
     files = f"{HERE}/../node_modules/@fontsource/mitr/files/mitr-%s-%d-normal.woff2"
-    letters = {"latin": [*range(32, 127), *range(161, 256), 0x2018, 0x2019, 0x201C, 0x201D, 0x2026], "thai": [*range(0xE01, 0xE3B), *range(0xE3F, 0xE5C)]}
+    # The same letters letters.h accepts: Western and Central European, Vietnamese and Thai.
+    letters = {"latin": [*range(32, 127), *range(161, 256), 0x131, 0x152, 0x153, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026], "latin-ext": [code for code in range(0x100, 0x17F) if code not in (0x131, 0x152, 0x153)],
+               "vietnamese": [0x1A0, 0x1A1, 0x1AF, 0x1B0, *range(0x1EA0, 0x1EFA)], "thai": [*range(0xE01, 0xE3B), *range(0xE3F, 0xE5C)]}
     text = "#pragma once\n#include <stdint.h>\n\n// Mitr, the website's font (SIL Open Font License). Made by design/pack.py. Don't edit.\n"
     for name, weight, size in [("FONT_BIG", 600, 34), ("FONT_HEAD", 600, 24), ("FONT_TEXT", 500, 17), ("FONT_SMALL", 500, 14)]:
         glyphs = []
