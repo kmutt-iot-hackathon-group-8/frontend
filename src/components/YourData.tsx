@@ -27,7 +27,9 @@ export function ConfirmNotice({ user }: { user: User }) {
 function DeleteAccount({ user, onClose }: { user: User; onClose: () => void }) {
   const navigate = useNavigate();
   const { data: logins } = useLogins();
-  const hosting = useMyEvents("created").data?.length ?? 0;
+  const hosted = useMyEvents("created");
+  const hosting = hosted.data?.length ?? 0;
+  const all = hosted.hasNextPage;
   const { errors, message, pending, onSubmit } = useSubmit(async (values) => {
     await api.post("/me/delete", values);
     // Away from here before the user is gone, or this page sends them to log in.
@@ -40,7 +42,7 @@ function DeleteAccount({ user, onClose }: { user: User; onClose: () => void }) {
     <Dialog label="Delete your account?" onClose={onClose}>
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="space-y-5">
         <h2 className="text-2xl">Delete your account?</h2>
-        <p className="text-lg">Your details, cards and registrations are removed right away. {hosting > 0 && `So ${hosting === 1 ? "is the event" : `are the ${hosting} events`} you host, with ${hosting === 1 ? "its" : "their"} attendee list${hosting === 1 ? "" : "s"}. `}This can't be undone.</p>
+        <p className="text-lg">Your details, cards and registrations are removed right away. {hosting > 0 && `So ${hosting === 1 ? "is the event" : all ? "are all the events" : `are the ${hosting} events`} you host, with ${hosting === 1 ? "its" : "their"} attendee list${hosting === 1 ? "" : "s"}. `}This can't be undone.</p>
         {logins?.hasPassword === false
           ? <Field label={`Type ${user.email} to confirm`} name="email" type="email" autoComplete="off" error={errors.email} />
           : <Field label="Your password" name="password" type="password" autoComplete="current-password" error={errors.password} />}
