@@ -137,7 +137,7 @@ export default function Mod({ mood, pose = "card", eyesShut = false, standing = 
       onPointerMove={stroke}
       onPointerDown={press}
       onClick={touch}
-      className={`block cursor-grab touch-pan-y select-none active:cursor-grabbing ${standing ? "aspect-[488/602]" : "aspect-[488/516]"} ${className}`}
+      className={`block cursor-grab touch-none select-none active:cursor-grabbing ${standing ? "aspect-[488/602]" : "aspect-[488/516]"} ${className}`}
     />
   );
 }
