@@ -36,6 +36,6 @@
 - Added: 2026-12-29
 - Where: src/mod/puppet.ts, src/mod/drawing.js
 - What was skipped: repainting only the parts that moved. The whole drawing is painted again up to 30 times a second.
-- Why: it needs the drawing split into layers
+- Why: it needs the drawing split into layers. Giving her whole drawing its own layer (`will-change`) measured no better: 502 and 486 busy ms per second against 510 and 534 without.
 - Risk: battery use, and less room for other work on old phones
 - Fix: draw the still parts and the moving parts as separate SVG elements, then measure idle main-thread time again
