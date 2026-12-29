@@ -1,4 +1,4 @@
-import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useMutation, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, ApiError, type Attendee, type Box, type BoxSetup, type EventInfo, type Logins, type OwnBox, type User } from "./api";
@@ -49,21 +49,24 @@ export function useLogins() {
   return useQuery({ queryKey: ["logins"], queryFn: () => api.get<Logins>("/me/logins") });
 }
 
-export function useEvents(search: string) {
-  return useQuery({
-    queryKey: ["events", "all", search],
-    queryFn: async () => (await api.get<{ events: EventInfo[] }>(`/events?q=${encodeURIComponent(search)}`)).events,
-    placeholderData: (previous) => previous,
+type EventPage = { events: EventInfo[]; next: number | null };
+
+// A list of events, 200 at a time. `data` holds every page fetched so far.
+function useEventList(key: string[], path: string, more: { enabled?: boolean; keep?: boolean } = {}) {
+  return useInfiniteQuery({
+    queryKey: ["events", ...key],
+    queryFn: ({ pageParam }) => api.get<EventPage>(pageParam ? `${path}${path.includes("?") ? "&" : "?"}after=${pageParam}` : path),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next,
+    select: ({ pages }) => pages.flatMap((page) => page.events),
+    enabled: more.enabled,
+    placeholderData: more.keep ? (previous) => previous : undefined,
   });
 }
 
-export function useMyEvents(kind: "created" | "registered", enabled = true) {
-  return useQuery({
-    queryKey: ["events", kind],
-    queryFn: async () => (await api.get<{ events: EventInfo[] }>(`/me/events/${kind}`)).events,
-    enabled,
-  });
-}
+export const useEvents = (search: string) => useEventList(["all", search], `/events?q=${encodeURIComponent(search)}`, { keep: true });
+
+export const useMyEvents = (kind: "created" | "registered", enabled = true) => useEventList([kind], `/me/events/${kind}`, { enabled });
 
 export function useEvent(id: string) {
   return useQuery({

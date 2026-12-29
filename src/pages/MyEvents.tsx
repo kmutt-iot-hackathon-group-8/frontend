@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Page } from "../components/BackLink";
 import EventRow from "../components/EventRow";
+import ShowMore from "../components/ShowMore";
 import { ListSkeleton, LoadError, Notice } from "../components/States";
 import { groupEvents } from "../lib/dates";
 import { useMyEvents } from "../lib/queries";
@@ -9,7 +10,8 @@ import { useDialog } from "../lib/useDialog";
 
 function EventList({ kind }: { kind: "created" | "registered" }) {
   const { open } = useDialog();
-  const { data: events, error, refetch } = useMyEvents(kind);
+  const list = useMyEvents(kind);
+  const { data: events, error, refetch } = list;
   if (!events) return error ? <LoadError error={error} onRetry={() => void refetch()} /> : <ListSkeleton />;
   if (events.length === 0) {
     return kind === "created" ? (
@@ -34,6 +36,7 @@ function EventList({ kind }: { kind: "created" | "registered" }) {
           </div>
         </section>
       ))}
+      <ShowMore list={list} />
     </div>
   );
 }

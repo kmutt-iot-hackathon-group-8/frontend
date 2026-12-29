@@ -5,6 +5,7 @@ import CalendarWidget from "../components/CalendarWidget";
 import DoorDemo from "../components/DoorDemo";
 import EventRow from "../components/EventRow";
 import Mod from "../components/Mod";
+import ShowMore from "../components/ShowMore";
 import { ListSkeleton, LoadError, Notice } from "../components/States";
 import type { EventInfo, User } from "../lib/api";
 import { formatDate, formatWhen, groupEvents, isOnDate } from "../lib/dates";
@@ -141,6 +142,7 @@ export default function Home() {
                     </div>
                   </section>
                 ))}
+                <ShowMore list={found} />
               </div>
             ) : (
               <Notice mood="asleep">
