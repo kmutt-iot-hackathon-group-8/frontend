@@ -17,7 +17,26 @@
     <title>ModTap</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shows while the scripts load. The app replaces it. -->
+      <style>
+        .boot { min-height: 100svh; background: #fffaf5; }
+        .boot header { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 16px; background: #f7ab9f; box-shadow: 0 2px 0 #ad5f5c, 0 8px 0 #fff1e3, 0 10px 0 #ad5f5c; font: 500 24px sans-serif; color: #4a272b; }
+        .boot img { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #ad5f5c; box-sizing: border-box; background: #cbeee2; }
+        .boot p { display: flex; justify-content: center; gap: 10px; margin: 0; padding-top: 30svh; opacity: 0; animation: boot-in 0.2s 0.3s forwards; }
+        .boot i { width: 14px; height: 14px; border-radius: 50%; background: #1f6b70; animation: boot-hop 0.9s ease-in-out infinite; }
+        .boot i:nth-child(2) { animation-delay: 0.12s; }
+        .boot i:nth-child(3) { animation-delay: 0.24s; }
+        @keyframes boot-in { to { opacity: 1; } }
+        @keyframes boot-hop { 40% { transform: translateY(-14px) scale(1.1); } 80% { transform: none; } }
+        @media (min-width: 640px) { .boot header { height: 72px; padding: 0 24px; } }
+        @media (prefers-reduced-motion: reduce) { .boot i { animation: none; } }
+      </style>
+      <div class="boot" role="status" aria-label="Loading">
+        <header><img src="/src/assets/mod-head.webp" alt="" />ModTap</header>
+        <p aria-hidden="true"><i></i><i></i><i></i></p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

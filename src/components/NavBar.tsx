@@ -8,7 +8,7 @@ import HostIcon from "./HostIcon";
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 rounded-full font-display text-2xl">
+    <Link to="/" viewTransition className="flex items-center gap-2 rounded-full font-display text-2xl">
       <img src={head} alt="" width={48} height={48} className="size-11 rounded-full border-2 border-line bg-mint sm:size-12" />
       ModTap
     </Link>
@@ -74,7 +74,7 @@ export default function NavBar() {
           {user && (
             <nav aria-label="Main" className="hidden md:flex">
               {pagesFor(user).map(({ to, name }) => (
-                <NavLink key={to} to={to} end className="flex min-h-12 max-w-36 items-center rounded-full px-4 font-display text-lg hover:bg-white/40 aria-[current=page]:bg-white">
+                <NavLink key={to} to={to} end viewTransition className="flex min-h-12 max-w-36 items-center rounded-full px-4 font-display text-lg hover:bg-white/40 aria-[current=page]:bg-white">
                   <span className="truncate">{name}</span>
                 </NavLink>
               ))}
@@ -82,8 +82,8 @@ export default function NavBar() {
           )}
           {user === null && (
             <nav aria-label="Main" className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <Link to="/login" className="flex min-h-12 items-center rounded-full px-3 font-display hover:bg-white/40 sm:px-4 sm:text-lg">Log in</Link>
-              <Link to="/register" className="btn hidden sm:inline-flex">Sign up</Link>
+              <Link to="/login" viewTransition className="flex min-h-12 items-center rounded-full px-3 font-display hover:bg-white/40 sm:px-4 sm:text-lg">Log in</Link>
+              <Link to="/register" viewTransition className="btn hidden sm:inline-flex">Sign up</Link>
             </nav>
           )}
         </div>
@@ -92,7 +92,7 @@ export default function NavBar() {
       {user && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
           {pagesFor(user).map(({ to, name, Icon }) => (
-            <NavLink key={to} to={to} end className="flex min-h-15 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold text-soft aria-[current=page]:text-teal">
+            <NavLink key={to} to={to} end viewTransition className="flex min-h-15 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold text-soft aria-[current=page]:text-teal">
               <Icon className="size-6" aria-hidden="true" />
               <span className="max-w-full truncate">{name}</span>
             </NavLink>

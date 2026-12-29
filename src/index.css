@@ -39,6 +39,43 @@
   }
 }
 
+/* Motion only moves and fades between pages, so the phone's graphics chip does it and scrolling stays smooth. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Words are there from the first frame and settle into place. */
+  .spring-in {
+    display: inline-block;
+    animation: spring-in 700ms cubic-bezier(0.2, 1.6, 0.35, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+  @keyframes spring-in {
+    from { translate: 0 0.55em; rotate: 4deg; scale: 0.92; }
+  }
+  /* Cards come up as they're scrolled to. Browsers without this just show them. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+    @keyframes reveal {
+      from { translate: 0 2.5rem; scale: 0.94; }
+    }
+  }
+  /* Between pages: the old one fades, the new one comes up. */
+  ::view-transition-old(root) {
+    animation: 120ms ease-out both page-out;
+  }
+  ::view-transition-new(root) {
+    animation: 260ms cubic-bezier(0.2, 0.9, 0.3, 1) both page-in;
+  }
+  @keyframes page-out {
+    to { opacity: 0; }
+  }
+  @keyframes page-in {
+    from { opacity: 0; translate: 0 14px; }
+  }
+}
+
 @utility btn {
   @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-teal px-6 font-display text-base text-white transition-[background-color,scale] duration-150 hover:bg-teal-dark active:scale-97 disabled:opacity-60 sm:text-lg;
 }

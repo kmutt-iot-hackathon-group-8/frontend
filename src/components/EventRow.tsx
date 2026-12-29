@@ -9,11 +9,11 @@ const people = (count: number) => `${count} ${count === 1 ? "person" : "people"}
 
 export default function EventRow({ event, to }: { event: EventInfo; to: string }) {
   return (
-    <article className="panel relative flex overflow-hidden transition-colors has-[h3_a:hover]:border-line">
+    <article className="reveal panel relative flex overflow-hidden transition-colors has-[h3_a:hover]:border-line">
       <EventImage src={event.image} date={event.startDate} className="w-28 sm:w-52" />
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-4 py-4 sm:min-h-36 sm:px-6">
         <h3 className="text-lg leading-snug wrap-anywhere sm:text-2xl">
-          <Link to={to} className="after:absolute after:inset-0 after:rounded-3xl">{event.title}</Link>
+          <Link to={to} viewTransition className="after:absolute after:inset-0 after:rounded-3xl">{event.title}</Link>
         </h3>
         <p className={event.status === "ongoing" ? "font-semibold text-teal" : "font-semibold"}>{formatWhen(event)}</p>
         <p className="flex min-w-0 items-center gap-1.5 text-soft">

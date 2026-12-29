@@ -18,10 +18,19 @@ export const queryClient: QueryClient = new QueryClient({
   },
 });
 
+const SIGNED_IN = "signed-in";
+// Only a hint for the first paint. The server still decides who you are.
+export const wasSignedIn = () => localStorage.getItem(SIGNED_IN) !== null;
+
 export function useUser() {
   return useQuery({
     queryKey: ["me"],
-    queryFn: async () => (await api.get<{ user: User | null }>("/auth/me")).user,
+    queryFn: async () => {
+      const { user } = await api.get<{ user: User | null }>("/auth/me");
+      if (user) localStorage.setItem(SIGNED_IN, "1");
+      else localStorage.removeItem(SIGNED_IN);
+      return user;
+    },
     staleTime: Infinity,
   });
 }

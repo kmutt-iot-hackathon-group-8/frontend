@@ -111,7 +111,7 @@ function StatusPanel({ event }: { event: EventInfo }) {
 function Picture({ event, ratio }: { event: EventInfo; ratio: number }) {
   return (
     <div style={{ width: `min(100%, ${ratio * 34}rem)` }}>
-      <EventImage src={event.image} date={event.startDate} eager fits={ratio === event.imageRatio} style={{ aspectRatio: ratio }} className="rounded-3xl" />
+      <EventImage src={event.image} date={event.startDate} sizes="(min-width: 1024px) 40rem, 100vw" eager fits={ratio === event.imageRatio} style={{ aspectRatio: ratio }} className="rounded-3xl" />
     </div>
   );
 }

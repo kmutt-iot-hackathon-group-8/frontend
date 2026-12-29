@@ -1,5 +1,5 @@
 import { CalendarDays, CalendarPlus, CreditCard, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import CalendarWidget from "../components/CalendarWidget";
 import DoorDemo from "../components/DoorDemo";
@@ -8,7 +8,7 @@ import Mod from "../components/Mod";
 import { ListSkeleton, LoadError, Notice } from "../components/States";
 import type { EventInfo, User } from "../lib/api";
 import { formatDate, formatWhen, groupEvents, isOnDate } from "../lib/dates";
-import { useEvents, useMyEvents, useUser } from "../lib/queries";
+import { useEvents, useMyEvents, useUser, wasSignedIn } from "../lib/queries";
 import { useDialog } from "../lib/useDialog";
 
 // Mod's place at the door: a wall, and a table along the bottom.
@@ -26,9 +26,17 @@ function Welcome({ next }: { next: EventInfo | undefined }) {
     <Door>
       <div className="grid lg:grid-cols-[5fr_6fr] lg:gap-8">
         <div className="pt-8 sm:pt-12 lg:pt-20 lg:pb-36">
-          <h1 className="text-4xl leading-[1.1] sm:text-6xl">One card for every event</h1>
-          <p className="mt-4 max-w-md text-lg sm:text-xl">Sign up with your card once. After that, tap it on the box at the door and you're checked in.</p>
-          <Link to="/register" className="btn mt-6">Create an account</Link>
+          <h1 className="text-4xl leading-[1.1] sm:text-6xl">
+            {"One card for every event".split(" ").map((word, index) => (
+              <Fragment key={word}>
+                <span className="spring-in" style={{ "--i": index } as CSSProperties}>{word}</span>{" "}
+              </Fragment>
+            ))}
+          </h1>
+          <p className="spring-in mt-4 max-w-md text-lg sm:text-xl" style={{ "--i": 5 } as CSSProperties}>Sign up with your card once. After that, tap it on the box at the door and you're checked in.</p>
+          <div className="spring-in mt-6 w-full" style={{ "--i": 6 } as CSSProperties}>
+            <Link to="/register" viewTransition className="btn">Create an account</Link>
+          </div>
         </div>
         <DoorDemo event={next?.title ?? ""} />
       </div>
@@ -53,7 +61,7 @@ function NextEvent({ user, event }: { user: User; event: EventInfo | undefined }
                 {formatWhen(event)}
                 {event.location && <span className="block wrap-anywhere">{event.location}</span>}
               </p>
-              <Link to={`/event/${event.id}`} className="btn mt-5">Open event</Link>
+              <Link to={`/event/${event.id}`} viewTransition className="btn mt-5">Open event</Link>
             </>
           ) : (
             <p className="mt-3 text-lg sm:text-xl">{hasCard ? "Your card is ready. Pick an event below." : "Add your card, and you can check in with a tap."}</p>
@@ -98,7 +106,7 @@ export default function Home() {
   return (
     <main className="flex-1 pb-16">
       <title>ModTap</title>
-      {!search && (user === null ? <Welcome next={nextOf(all.data)} /> : user && !mine.isPending ? <NextEvent user={user} event={nextOf(mine.data)} /> : <div className="h-72 bg-mint sm:h-84" />)}
+      {!search && (user === null || (user === undefined && !wasSignedIn()) ? <Welcome next={nextOf(all.data)} /> : user && !mine.isPending ? <NextEvent user={user} event={nextOf(mine.data)} /> : <div className="h-72 bg-mint sm:h-84" />)}
       <div className="mx-auto grid max-w-6xl gap-x-10 px-4 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-[1fr_21rem]">
         <section className="min-w-0">
           <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">

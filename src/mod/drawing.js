@@ -1,14 +1,14 @@
 // Draws Mod: thin pen lines, flat fills with a few soft blends. puppet.ts moves her.
 // Soft on purpose: every line is a deeper shade of what it outlines, nothing is close to black.
+import { outline } from "./outline.js";
+
 const INK = "#ad5f5c", DARK = "#6f464b", SKIN = "#fff0e6", SKIN_SHADE = "#fbdccf", HAIR_SHADE = "#f5d0b4", CORAL = "#f7a698", SUIT_SHADE = "#e08480", WHITE = "#fffdfa", CREAM = "#fff6ea", MINT = "#a9e2d4", TEAL = "#6dbdb1";
 const HAIR_INK = "#c48d70";
-const probe = document.createElementNS("http://www.w3.org/2000/svg", "path");
 const n = (v) => v.toFixed(1);
 function sample(d, gap = 2) {
-  probe.setAttribute("d", d);
-  const length = probe.getTotalLength(), count = Math.max(6, Math.round(length / gap));
+  const line = outline(d), count = Math.max(6, Math.round(line.length / gap));
   return Array.from({ length: count + 1 }, (_, i) => {
-    const { x, y } = probe.getPointAtLength((length * i) / count);
+    const { x, y } = line.at((line.length * i) / count);
     // A hand isn't perfectly steady.
     return [x + 0.5 * Math.sin(y * 0.07 + x * 0.02), y + 0.5 * Math.sin(x * 0.06 - y * 0.02)];
   });
@@ -16,10 +16,16 @@ function sample(d, gap = 2) {
 // One pen stroke: thin where it starts and ends.
 function pen(d, width = 2.4, { from = 0.25, to = 0.15, color = INK } = {}) {
   const points = sample(d), last = points.length - 1;
-  return `<g stroke="${color}" stroke-linecap="round">${points.slice(1).map((p, i) => {
-    const t = (i + 0.5) / last, w = width * Math.min(1, from + (1 - from) * t * 4, to + (1 - to) * (1 - t) * 3);
-    return `<path d="M${points[i].map(n).join(" ")}L${p.map(n).join(" ")}" stroke-width="${w.toFixed(2)}"/>`;
-  }).join("")}</g>`;
+  const runs = [];
+  for (let i = 1; i <= last; i++) {
+    const t = (i - 0.5) / last, full = width * Math.min(1, from + (1 - from) * t * 4, to + (1 - to) * (1 - t) * 3);
+    // Widths a fifth apart look the same, and neighbours of one width are painted as one line.
+    const w = (Math.round(full * 5) / 5).toFixed(1);
+    const end = points[i].map(n).join(" ");
+    if (runs.at(-1)?.w === w) runs.at(-1).d += ` ${end}`;
+    else runs.push({ w, d: `M${points[i - 1].map(n).join(" ")}L${end}` });
+  }
+  return `<g stroke="${color}" fill="none" stroke-linecap="round" stroke-linejoin="round">${runs.map(({ d, w }) => `<path d="${d}" stroke-width="${w}"/>`).join("")}</g>`;
 }
 const flat = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
 const shape = (d, fill, width = 1.8, color = INK) => `<path d="${d}" fill="${fill}" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import type { Mood } from "../mod/drawing";
-import { Puppet, type Pose, type Touch } from "../mod/puppet";
+import type { Pose, Puppet, Touch } from "../mod/puppet";
 import { Rub } from "../mod/reactions";
 
 export type { Mood } from "../mod/drawing";
@@ -15,6 +15,8 @@ type ModProps = {
   className?: string;
 };
 
+const load = () => import("../mod/puppet");
+
 const stillness = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function Mod({ mood, pose = "card", eyesShut = false, standing = false, className = "" }: ModProps) {
@@ -23,59 +25,77 @@ export default function Mod({ mood, pose = "card", eyesShut = false, standing = 
   const first = useRef(mood);
   const rub = useRef(new Rub());
   const pressed = useRef({ at: 0, part: null as Touch | null, petted: false });
+  const hidden = useRef(eyesShut);
 
   useEffect(() => {
     const node = holder.current;
     if (!node) return;
-    const mod = new Puppet(node, first.current, pose, standing);
-    puppet.current = mod;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let last = 0;
-    let away = 0;
-    const tick = (now: number) => {
-      mod.run(last ? (now - last) / 1000 : 0);
-      last = now;
-      mod.draw();
-      frame = requestAnimationFrame(tick);
+    let gone = false;
+    let stop = () => {};
+    const start = (made: typeof Puppet) => {
+      const mod = new made(node, first.current, pose, standing);
+      puppet.current = mod;
+      mod.hideEyes(hidden.current);
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let frame = 0;
+      let last = 0;
+      let away = 0;
+      let lively = 0;
+      let visible = false;
+      // TODO(techdebt): Mod keeps a slow phone busy while she's on screen
+      const tick = (now: number) => {
+        frame = requestAnimationFrame(tick);
+        // 30 pictures a second is what the box draws. Someone playing with her gets every frame.
+        if (last && now >= lively && now - last < 30) return;
+        mod.run(last ? (now - last) / 1000 : 0);
+        last = now;
+        mod.draw();
+      };
+      const run = () => {
+        cancelAnimationFrame(frame);
+        last = 0;
+        if (visible && !calm.matches) frame = requestAnimationFrame(tick);
+      };
+      const seen = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        run();
+      });
+      const watch = (event: globalThis.PointerEvent) => {
+        if (!visible) return;
+        const box = node.getBoundingClientRect();
+        const reach = Math.max(260, box.width);
+        const limit = (value: number) => Math.max(-1, Math.min(1, value / reach));
+        mod.gaze = { x: limit(event.clientX - box.left - box.width * 0.52), y: limit(event.clientY - box.top - box.height * 0.45) };
+        lively = event.timeStamp + 2500;
+        clearTimeout(away);
+        away = window.setTimeout(() => { mod.gaze = null; }, 2500);
+      };
+      seen.observe(node);
+      calm.addEventListener("change", run);
+      window.addEventListener("pointermove", watch, { passive: true });
+      window.addEventListener("pointerdown", watch, { passive: true });
+      stop = () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(away);
+        seen.disconnect();
+        calm.removeEventListener("change", run);
+        window.removeEventListener("pointermove", watch);
+        window.removeEventListener("pointerdown", watch);
+        puppet.current = null;
+      };
     };
-    const start = () => {
-      cancelAnimationFrame(frame);
-      last = 0;
-      if (visible && !calm.matches) frame = requestAnimationFrame(tick);
-    };
-    let visible = false;
-    const seen = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      start();
-    });
-    const watch = (event: globalThis.PointerEvent) => {
-      const box = node.getBoundingClientRect();
-      const reach = Math.max(260, box.width);
-      const limit = (value: number) => Math.max(-1, Math.min(1, value / reach));
-      mod.gaze = { x: limit(event.clientX - box.left - box.width * 0.52), y: limit(event.clientY - box.top - box.height * 0.45) };
-      clearTimeout(away);
-      away = window.setTimeout(() => { mod.gaze = null; }, 2500);
-    };
-    seen.observe(node);
-    calm.addEventListener("change", start);
-    window.addEventListener("pointermove", watch, { passive: true });
-    window.addEventListener("pointerdown", watch, { passive: true });
+    void load().then((engine) => { if (!gone) start(engine.Puppet); });
     return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(away);
-      seen.disconnect();
-      calm.removeEventListener("change", start);
-      window.removeEventListener("pointermove", watch);
-      window.removeEventListener("pointerdown", watch);
-      puppet.current = null;
+      gone = true;
+      stop();
     };
   }, [pose, standing]);
 
   useEffect(() => {
+    first.current = mood;
+    hidden.current = eyesShut;
     const mod = puppet.current;
     if (!mod) return;
-    first.current = mood;
     mod.feel(mood);
     mod.hideEyes(eyesShut);
     if (stillness()) {

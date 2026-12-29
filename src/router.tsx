@@ -4,14 +4,12 @@ import { CrashPage, NotFound } from "./components/ErrorPage";
 import { Root, WithNavBar } from "./components/Layouts";
 import RequireUser from "./components/RequireUser";
 import { Loading } from "./components/States";
-import EventDetail from "./pages/EventDetail";
 import Home from "./pages/Home";
-import Login from "./pages/Login";
-import { CreatedEvents, RegisteredEvents } from "./pages/MyEvents";
-import Register from "./pages/Register";
 
 // Pages that few people open load when they are first visited.
 const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default });
+
+const named = (load: () => Promise<ComponentType>) => async () => ({ Component: await load() });
 
 export const router = createBrowserRouter([
   {
@@ -19,8 +17,8 @@ export const router = createBrowserRouter([
     errorElement: <CrashPage />,
     hydrateFallbackElement: <Loading />,
     children: [
-      { path: "login", element: <Login /> },
-      { path: "register", element: <Register /> },
+      { path: "login", lazy: page(() => import("./pages/Login")) },
+      { path: "register", lazy: page(() => import("./pages/Register")) },
       { path: "forgot-password", lazy: page(() => import("./pages/ForgotPassword")) },
       { path: "reset-password", lazy: page(() => import("./pages/ResetPassword")) },
       { path: "confirm-email", lazy: page(() => import("./pages/ConfirmEmail")) },
@@ -28,7 +26,7 @@ export const router = createBrowserRouter([
         element: <WithNavBar />,
         children: [
           { index: true, element: <Home /> },
-          { path: "event/:id", element: <EventDetail /> },
+          { path: "event/:id", lazy: page(() => import("./pages/EventDetail")) },
           { path: "privacy", lazy: page(() => import("./pages/Privacy")) },
           { path: "terms", lazy: page(() => import("./pages/Terms")) },
           {
@@ -38,8 +36,8 @@ export const router = createBrowserRouter([
               { path: "event/:id/edit", lazy: page(() => import("./pages/EditEvent")) },
               { path: "setup/:token", lazy: page(() => import("./pages/BoxSetup")) },
               { path: "add-event", lazy: page(() => import("./pages/AddEvent")) },
-              { path: "created-events", element: <CreatedEvents /> },
-              { path: "registered-events", element: <RegisteredEvents /> },
+              { path: "created-events", lazy: named(async () => (await import("./pages/MyEvents")).CreatedEvents) },
+              { path: "registered-events", lazy: named(async () => (await import("./pages/MyEvents")).RegisteredEvents) },
               { path: "profile", lazy: page(() => import("./pages/Profile")) },
             ],
           },
