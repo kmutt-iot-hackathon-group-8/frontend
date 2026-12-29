@@ -1,5 +1,13 @@
 # Tech debt
 
+## The card page has no browser test in the repo
+- Added: 2026-12-29
+- Where: src/pages/CardLink.tsx, src/components/Step.tsx
+- What was skipped: a browser test that lives here and runs on every push. The page was checked once, by a script kept outside the repo.
+- Why: the repo only tests `src/lib` so far, and has no browser tests
+- Risk: a later change can break the page a card's link opens, and nobody notices until someone taps a card
+- Fix: add Playwright here, write the walk as a test (sign up from the link, confirm, the card is linked, another account can't take it), and start the API on a test database in the push check
+
 ## Cloudflare's analytics script is blocked on the live site
 - Added: 2026-12-29
 - Where: public/_headers (Content-Security-Policy), and Web Analytics in the Cloudflare dashboard

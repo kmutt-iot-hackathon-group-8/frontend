@@ -6,6 +6,7 @@ import { api, ApiError, type CardLinkInfo } from "../lib/api";
 import { withDialog } from "../lib/dialogs";
 import { queryClient, useUser } from "../lib/queries";
 
+// TODO(techdebt): The card page has no browser test in the repo
 // Where the link on a card leads. Opening it changes nothing: the card is linked when its new owner says so.
 export default function CardLink() {
   const { code = "" } = useParams();
