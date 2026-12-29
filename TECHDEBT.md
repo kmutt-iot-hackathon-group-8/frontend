@@ -1,5 +1,13 @@
 # Tech debt
 
+## Cloudflare's analytics script is blocked on the live site
+- Added: 2026-12-29
+- Where: public/_headers (Content-Security-Policy), and Web Analytics in the Cloudflare dashboard
+- What was skipped: deciding whether the site should have analytics. Cloudflare adds its script, and the site's own rules block it.
+- Why: seen while checking the speed work, and it was there before
+- Risk: an error in the browser console, and no visit numbers
+- Fix: turn Web Analytics off for modtap.oakar.dev, or allow static.cloudflareinsights.com in the policy and say so on the privacy page
+
 ## The speed work hasn't been tried on a real phone
 - Added: 2026-12-29
 - Where: the whole site, mostly src/index.css (scroll and page motion) and src/components/Mod.tsx
