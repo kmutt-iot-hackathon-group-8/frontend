@@ -1,38 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { ChevronRight, Plus } from "lucide-react";
-import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { PeekingMod, type Mood } from "../components/Mod";
 import { Loading, LoadError } from "../components/States";
+import { Step, SwitchAccount } from "../components/Step";
 import { api, ApiError, type BoxState } from "../lib/api";
 import { formatWhen } from "../lib/dates";
-import { useBoxSetup, useLogout, useUser } from "../lib/queries";
-
-function Step({ title, heading, mood, children }: { title: string; heading: string; mood: Mood; children: ReactNode }) {
-  return (
-    <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-6 pb-16">
-      <title>{`${title} | ModTap`}</title>
-      <PeekingMod mood={mood} pose="wave" />
-      <div className="rounded-3xl border-2 border-line bg-white p-6 text-center text-lg sm:p-8">
-        <h1 className="text-3xl leading-tight wrap-anywhere">{heading}</h1>
-        {children}
-      </div>
-    </main>
-  );
-}
-
-// Logging out leads to the login page, and from there back to this box.
-function SwitchAccount() {
-  const { data: user } = useUser();
-  const logout = useLogout({ stay: true });
-  if (!user) return null;
-  return (
-    <p className="mt-6 text-base wrap-anywhere text-soft">
-      You're logged in as {user.email}.{" "}
-      <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="link min-h-11">Use another account</button>
-    </p>
-  );
-}
+import { useBoxSetup } from "../lib/queries";
 
 export default function BoxSetup() {
   const { token = "" } = useParams();

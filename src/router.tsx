@@ -27,6 +27,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Home /> },
           { path: "event/:id", lazy: page(() => import("./pages/EventDetail")) },
+          { path: "card/:code", lazy: page(() => import("./pages/CardLink")) },
           { path: "privacy", lazy: page(() => import("./pages/Privacy")) },
           { path: "terms", lazy: page(() => import("./pages/Terms")) },
           {

@@ -34,6 +34,8 @@ export type BoxState = { name: string; event: EventSummary | null };
 export type PickableEvent = Pick<EventInfo, "id" | "title" | "status" | "startDate" | "endDate" | "startTime" | "endTime">;
 export type BoxSetup = { box: { name: string }; current: number | null; events: PickableEvent[] };
 export type ClaimInfo = { hasCard: boolean; event: EventSummary | null };
+// open: nobody's card yet. linked: someone else's, or nobody is logged in to tell.
+export type CardLinkInfo = { state: "open" | "linked" | "yours" };
 export type Claimed = ClaimInfo & { setup: string | null }; // setup: the box is free, and this sets it up
 
 export class ApiError extends Error {
